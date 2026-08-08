@@ -3,5 +3,8 @@ services:
     image: ghcr.io/andiburger/etf_dashboard:main
     env_file:
       - .env
+    environment:
+      # Setzt die Redirect-URI aus der .env-Datei, mit Fallback auf localhost
+      - REDIRECT_URI=${REDIRECT_URI:-http://localhost:4444/callback}
     ports:
       - "4444:4444"

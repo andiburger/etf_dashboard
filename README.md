@@ -45,6 +45,7 @@ There are two recommended ways to run the application: using Docker (easiest) or
 2.  Create a new integration.
 3.  Copy the **Client ID**.
 4.  Under "Redirect URIs", add the following URL: `http://localhost:4444/callback`
+    - **Important:** If you plan to access the dashboard from another device in your network (e.g., your server has the IP `192.168.1.100`), you must also add `http://192.168.1.100:4444/callback` here.
 
 ### 3. Running with Docker (Recommended)
 
@@ -59,8 +60,13 @@ This is the easiest and recommended way to run the application. It uses the pre-
 2.  **Configure environment variables:**
     - Create a file named `.env` in the project's root directory.
     - Add your Parqet Client ID to it:
-      ```env
+      ```dotenv
+      # Your Client ID from the Parqet Developer Console
       PARQET_CLIENT_ID="your-client-id-from-parqet"
+
+      # (Optional) The URL under which the dashboard is accessible in your network.
+      # Only needed if you are NOT running it on localhost.
+      # Example: REDIRECT_URI=http://192.168.1.100:4444/callback
       ```
 
 3.  **Check `docker-compose.yml`:**

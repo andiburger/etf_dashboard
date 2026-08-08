@@ -508,7 +508,7 @@ def read_root():
                     </div>
                 </div>
                 <div id="header-actions" class="flex items-center gap-3">
-                    <button onclick="loadPortfolios()" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition flex items-center gap-2 border border-gray-700">
+                    <button class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition flex items-center gap-2 border border-gray-700">
                         🔄 Aktualisieren
                     </button>
                 </div>
@@ -620,6 +620,7 @@ def read_root():
 
         <script>
             let allPortfolios = [];
+            let currentPortfolio = {};
             let currentHoldings = [];
             let allocationChartInstance = null;
             let topHoldingsChartInstance = null;
@@ -700,6 +701,7 @@ def read_root():
                 document.getElementById('loading-text').textContent = `Lade Analysen & Bestände für ${portfolioName}...`;
                 document.getElementById('loading').style.display = 'flex';
                 document.getElementById('page-title').textContent = `Portfolio: ${portfolioName}`;
+                currentPortfolio = { id: portfolioId, name: portfolioName }; // Speichere das aktuelle Portfolio
 
                 try {
                     const res = await fetch(`/api/portfolio/${portfolioId}`);
@@ -863,8 +865,12 @@ def read_root():
                     document.getElementById('loading').style.display = 'none';
                     document.getElementById('view-details').style.display = 'block';
                 } catch (err) {
+                    // Füge einen Button hinzu, um es erneut zu versuchen
+                    const retryButton = `<button onclick="loadDetails('${portfolioId}', '${portfolioName}')" class="mt-4 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition">Erneut versuchen</button>`;
+
                     document.getElementById('loading-spinner-container').style.display = 'none';
                     document.getElementById('error-container').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium">Fehler beim Laden der Details: ${err.message}</div>`;
+                    document.getElementById('error-container').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium text-center"><strong>Fehler beim Laden der Details:</strong><br>${err.message}${retryButton}</div>`;
                     document.getElementById('loading').style.display = 'flex';
                 }
             }
@@ -1051,6 +1057,7 @@ def read_root():
             function showPortfolioList() {
                 document.getElementById('view-details').style.display = 'none';
                 document.getElementById('page-title').textContent = 'Parqet Portfolio Dashboard';
+                currentPortfolio = {}; // Setze das aktuelle Portfolio zurück
                 document.getElementById('view-portfolios').style.display = 'block';
             }
             
@@ -1151,6 +1158,11 @@ def read_root():
                 return { value: formattedValue, color: colorClass, arrow: arrow };
             }
 
+            // Füge einen globalen Refresh-Button zur Header-Action hinzu, der kontextabhängig ist
+            const refreshButton = document.querySelector('#header-actions button');
+            refreshButton.onclick = () => {
+                currentPortfolio.id ? loadDetails(currentPortfolio.id, currentPortfolio.name) : loadPortfolios();
+            };
             loadPortfolios();
         </script>
     </body>
