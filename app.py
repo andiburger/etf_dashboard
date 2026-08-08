@@ -27,27 +27,34 @@ auth_state = {
     "state_token": "",
     "access_token": None,
     "refresh_token": None,
-    "expires_at": 0
+    "expires_at": 0,
 }
+# Validierung der Client ID
+if not CLIENT_ID:
+    print(
+        "❌ FEHLER: Die Umgebungsvariable PARQET_CLIENT_ID fehlt in der .env-Datei oder ist leer. Die Anwendung kann ohne diese ID nicht korrekt funktionieren."
+    )
+elif not re.match(
+    r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+    CLIENT_ID,
+):
+    print(
+        f"⚠️ WARNUNG: Die Umgebungsvariable PARQET_CLIENT_ID ('{CLIENT_ID}') entspricht keinem gültigen UUID-Format! Bitte überprüfen Sie Ihre .env-Datei."
+    )
 
-# Validierung der Client ID (muss UUID sein)
-if CLIENT_ID:
-    client_uuid_regex = re.compile(r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$")
-    if not client_uuid_regex.match(CLIENT_ID):
-        print(f"⚠️ WARNUNG: Die Umgebungsvariable PARQET_CLIENT_ID entspricht keinem gültigen UUID-Format!")
 
 @app.get("/login", response_class=HTMLResponse)
 def login():
     """Generiert PKCE Schlüssel und zeigt den offiziellen Parqet Connect Button an."""
     if not CLIENT_ID:
         return "<h3>Fehler: PARQET_CLIENT_ID Umgebungsvariable fehlt in der .env</h3>"
-        
+
     code_verifier, code_challenge = pkce.generate_pkce_pair()
     state_token = secrets.token_hex(16)
-    
+
     auth_state["code_verifier"] = code_verifier
     auth_state["state_token"] = state_token
-    
+
     auth_url = (
         f"{AUTH_URL}"
         f"?response_type=code"
@@ -58,7 +65,7 @@ def login():
         f"&state={state_token}"
         f"&scope=portfolio:read"
     )
-    
+
     return f"""
     <!DOCTYPE html>
     <html lang="de">
@@ -106,58 +113,67 @@ def login():
     </html>
     """
 
+
 @app.get("/callback")
 def callback(code: str, state: str = None):
     """Tauscht den Autorisierungscode gegen Tokens aus."""
     if state and auth_state.get("state_token") and state != auth_state["state_token"]:
-        raise HTTPException(status_code=400, detail="State mismatch - möglicher CSRF-Angriff")
-        
+        raise HTTPException(
+            status_code=400, detail="State mismatch - möglicher CSRF-Angriff"
+        )
+
     code_verifier = auth_state.get("code_verifier")
     if not code_verifier:
-        raise HTTPException(status_code=400, detail="Kein aktiver Code Verifier gefunden. Bitte starte bei /login")
+        raise HTTPException(
+            status_code=400,
+            detail="Kein aktiver Code Verifier gefunden. Bitte starte bei /login",
+        )
 
     payload = {
         "grant_type": "authorization_code",
         "client_id": CLIENT_ID,
         "code": code,
         "redirect_uri": REDIRECT_URI,
-        "code_verifier": code_verifier
+        "code_verifier": code_verifier,
     }
-    
+
     response = requests.post(TOKEN_URL, data=payload)
     if response.status_code != 200:
-        raise HTTPException(status_code=400, detail=f"Token-Tausch fehlgeschlagen: {response.text}")
-    
+        raise HTTPException(
+            status_code=400, detail=f"Token-Tausch fehlgeschlagen: {response.text}"
+        )
+
     data = response.json()
     auth_state["access_token"] = data.get("access_token")
     auth_state["refresh_token"] = data.get("refresh_token")
     auth_state["expires_at"] = time.time() + data.get("expires_in", 3600)
     auth_state["code_verifier"] = ""
-    
+
     return RedirectResponse(url="/", status_code=307)
+
 
 def get_valid_token():
     """Gibt einen gültigen Access Token zurück oder erneuert ihn per Refresh Token."""
     if not auth_state["access_token"]:
         raise ValueError("auth_required")
-        
+
     if time.time() < auth_state["expires_at"] - 60:
         return auth_state["access_token"]
-        
+
     if not auth_state["refresh_token"]:
         raise ValueError("auth_required")
-        
+
     payload = {
         "grant_type": "refresh_token",
         "client_id": CLIENT_ID,
-        "refresh_token": auth_state["refresh_token"]
+        "refresh_token": auth_state["refresh_token"],
     }
     response = requests.post(TOKEN_URL, data=payload)
     if response.status_code != 200:
         auth_state["access_token"] = None
         auth_state["refresh_token"] = None
         raise ValueError("auth_required")
-        
+
     data = response.json()
     auth_state["access_token"] = data.get("access_token")
     if "refresh_token" in data:
@@ -165,68 +181,130 @@ def get_valid_token():
     auth_state["expires_at"] = time.time() + data.get("expires_in", 3600)
     return auth_state["access_token"]
 
+
 @app.get("/api/portfolios")
 def get_portfolios():
     try:
         token = get_valid_token()
     except ValueError:
-        raise HTTPException(status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen.")
-    
+        raise HTTPException(
+            status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen."
+        )
+
     url = f"{API_BASE_URL}/portfolios"
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    
+
     resp = requests.get(url, headers=headers)
     if resp.status_code != 200:
-        raise HTTPException(status_code=resp.status_code, detail=f"Parqet API Fehler: {resp.text}")
-    
+        raise HTTPException(
+            status_code=resp.status_code, detail=f"Parqet API Fehler: {resp.text}"
+        )
+
     return resp.json()
+
 
 @app.get("/api/portfolio/{portfolio_id}")
 def get_portfolio_details(portfolio_id: str):
     try:
         token = get_valid_token()
     except ValueError:
-        raise HTTPException(status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen.")
-    
+        raise HTTPException(
+            status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen."
+        )
+
     url = f"{API_BASE_URL}/performance"
     headers = {
-        "Authorization": f"Bearer {token}", 
+        "Authorization": f"Bearer {token}",
         "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
     payload = {
         "portfolioIds": [portfolio_id],
-        "interval": {
-            "type": "relative",
-            "value": "max"
-        },
+        "interval": {"type": "relative", "value": "max"},
         "currency": "EUR",
-        "filter": {}
+        "filter": {},
     }
-    
+
     resp = requests.post(url, json=payload, headers=headers)
     perf_data = resp.json() if resp.status_code == 200 else {}
 
+    # Zusätzlicher Request für die YTD-Performance-Daten
+    ytd_payload = payload.copy()
+    ytd_payload["interval"] = {"type": "relative", "value": "ytd"}
+    ytd_resp = requests.post(url, json=ytd_payload, headers=headers)
+    ytd_perf_data = ytd_resp.json() if ytd_resp.status_code == 200 else {}
+    ytd_kpis = ytd_perf_data.get("performance", {})
+
+    # YTD Dividenden direkt aus den aggregierten KPIs des Performance-Endpunkts
+    ytd_dividends_gainGross = (
+        ytd_kpis.get("dividends", {}).get("inInterval", {}).get("gainGross", 0)
+    )
+
+    # Hole alle Aktivitäten für YTD, um Zinsen zu extrahieren (nicht direkt in ytd_kpis.dividends enthalten)
+    ytd_activities_url = f"{API_BASE_URL}/portfolios/{portfolio_id}/activities?limit=500"  # Annahme: weniger als 500 YTD Aktivitäten
+    ytd_activities_resp = requests.get(ytd_activities_url, headers=headers)
+    all_activities = (
+        ytd_activities_resp.json().get("activities", [])
+        if ytd_activities_resp.status_code == 200
+        else []
+    )
+    ytd_start_date = ytd_perf_data.get("interval", {}).get("start", "1970-01-01")
+    ytd_interest_gainGross = 0
+    for act in all_activities:
+        if act.get("datetime", "9999") > ytd_start_date:
+            if act.get("type") == "interest":  # Nur Zinsen hier summieren
+                ytd_interest_gainGross += act.get("amount", 0)
+
+    # Berechne den Gesamtgewinn für YTD
+    ytd_unrealized_gainGross = (
+        ytd_kpis.get("unrealizedGains", {}).get("inInterval", {}).get("gainGross", 0)
+    )
+    ytd_realized_gainGross = (
+        ytd_kpis.get("realizedGains", {}).get("inInterval", {}).get("gainGross", 0)
+    )
+
+    ytd_gross_profit = (
+        ytd_unrealized_gainGross
+        + ytd_realized_gainGross
+        + ytd_dividends_gainGross
+        + ytd_interest_gainGross
+    )
+
+    # Aggregiere Steuern und Gebühren
+    # Die API liefert Gesamtgebühren und -steuern. Wir müssen sie nicht mehr aus den Dividenden extrahieren.
+    ytd_total_fees = ytd_kpis.get("fees", {}).get("inInterval", {}).get("fees", 0)
+    ytd_total_taxes = ytd_kpis.get("taxes", {}).get("inInterval", {}).get("taxes", 0)
+
+    ytd_net_profit = ytd_gross_profit - ytd_total_fees - ytd_total_taxes
+
     # Holdings zuerst aus dem Performance-Endpunkt holen (enthält Positionen, Shares, currentPrice etc.)
     holdings_list = perf_data.get("holdings", [])
-    
+
     # Fallback auf holdings-Endpunkt, falls Performance keine liefert
     if not holdings_list:
         holdings_url = f"{API_BASE_URL}/portfolios/{portfolio_id}/holdings"
-        holdings_resp = requests.get(holdings_url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+        holdings_resp = requests.get(
+            holdings_url,
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        )
         if holdings_resp.status_code == 200:
             h_data = holdings_resp.json()
-            holdings_list = h_data.get("items", h_data.get("holdings", h_data if isinstance(h_data, list) else []))
-    
+            holdings_list = h_data.get(
+                "items",
+                h_data.get("holdings", h_data if isinstance(h_data, list) else []),
+            )
+
     # Füge den nicht realisierten Gewinn zu jeder einzelnen Position hinzu
     for h in holdings_list:
         pos = h.get("position")
-        if isinstance(pos, dict):
+        if isinstance(pos, dict) and h.get("nickname") != "Verrechnungskonto":
             current_value = pos.get("currentValue", 0) or 0
             purchase_value = pos.get("purchaseValue", 0) or 0
             h["unrealized_gain"] = current_value - purchase_value
         else:
             h["unrealized_gain"] = 0
+
+    # DEBUGGING: Logge alle Holdings mit unrealisierten Gewinnen vor der Filterung
 
     # --- KORREKTE EXTRAKTION LAUT API-DOKUMENTATION ---
     # Die Werte werden direkt aus dem /performance-Endpunkt gelesen, um Genauigkeit zu gewährleisten.
@@ -235,49 +313,124 @@ def get_portfolio_details(portfolio_id: str):
     # 1. Nicht realisierte Gewinne: "gainGross" aus dem unrealizedGains-Objekt
     # Korrekter Gesamtwert ist die Summe der Gewinne der Einzelpositionen.
     unrealized_total = sum(h.get("unrealized_gain", 0) for h in holdings_list)
-    
+
     # Erstelle die Detail-Aufschlüsselung für nicht realisierte Gewinne im Backend
     unrealized_details = sorted(
         [
-            {"name": h["asset"].get("name", "Asset"), "gain": h["unrealized_gain"]}
+            {
+                "name": h.get("asset", {}).get("name")
+                or h.get("nickname")
+                or h.get("name")
+                or h.get("title")
+                or "Unbekanntes Asset",
+                "gain": h["unrealized_gain"],
+            }
             for h in holdings_list
-            if h.get("unrealized_gain") is not None and h.get("asset")
+            # Filtere Einträge heraus, die nur "Asset" heißen und keine echten Wertpapiere sind
+            # Filtere auch "Verrechnungskonto" heraus, da es keine nicht realisierten Gewinne hat.
+            # Berücksichtige Groß-/Kleinschreibung und Leerzeichen.
+            if (
+                h.get("unrealized_gain") is not None
+                and h.get("asset")
+                and (
+                    (
+                        h.get("asset", {}).get("name")
+                        or h.get("nickname")
+                        or h.get("name")
+                        or h.get("title")
+                        or ""
+                    )
+                    .strip()
+                    .lower()
+                    not in ["asset", "verrechnungskonto"]
+                )
+            )
         ],
         key=lambda x: abs(x["gain"]),
         reverse=True,
-    )[:5] # Top 5 anzeigen
+    )[
+        :6
+    ]  # Top 6 anzeigen
 
-    # 2. Dividenden: Das ganze "inInterval" Objekt für Details (gainGross, gainNet, taxes, fees)
-    dividends_details = performance_kpis.get("dividends", {}).get("inInterval", {})
+    # 2. Dividenden (YTD): Das "inInterval" Objekt aus den YTD-Daten für Details (gainGross, gainNet, taxes, fees)
+    dividends_details_ytd = ytd_kpis.get("dividends", {}).get("inInterval", {})
 
-    valuation_val = 0
+    valuation_val = 0.0
     raw_val = perf_data.get("valuation")
     if isinstance(raw_val, (int, float)):
         valuation_val = raw_val
     elif isinstance(raw_val, dict):
-        valuation_val = raw_val.get("atIntervalEnd") or raw_val.get("current") or raw_val.get("value") or 0
+        valuation_val = (
+            raw_val.get("atIntervalEnd")
+            or raw_val.get("current")
+            or raw_val.get("value")
+            or 0
+        )
 
     if not valuation_val:
         calc_valuation = 0
         for h in holdings_list:
             val = (
-                h.get("currentValue") or 
-                h.get("value") or 
-                h.get("marketValue") or 
-                h.get("position", {}).get("currentValue") or 
-                h.get("position", {}).get("value") or
-                ((h.get("position", {}).get("shares") or h.get("shares") or 0) * (h.get("quote", {}).get("price") or h.get("price") or 0))
+                h.get("currentValue")
+                or h.get("value")
+                or h.get("marketValue")
+                or h.get("position", {}).get("currentValue")
+                or h.get("position", {}).get("value")
+                or (
+                    (h.get("position", {}).get("shares") or h.get("shares") or 0)
+                    * (h.get("quote", {}).get("price") or h.get("price") or 0)
+                )
             )
             calc_valuation += float(val or 0)
         valuation_val = calc_valuation
 
+    # Berechne die Aufteilung zwischen Cash und Wertpapieren für die "Gesamtwert"-Kachel
+    cash_value = 0.0
+    securities_value = 0.0
+    # holdings_list enthält garantiert die korrekten Daten, egal von welchem Endpunkt sie stammen
+    for h in holdings_list:
+        name = (
+            (
+                h.get("asset", {}).get("name")
+                or h.get("nickname")
+                or h.get("name")
+                or h.get("title")
+                or ""
+            )
+            .strip()
+            .lower()
+        )
+        value = float(
+            h.get("position", {}).get("currentValue")
+            or h.get("currentValue")
+            or h.get("value")
+            or h.get("marketValue")
+            or 0
+        )
+        if name == "verrechnungskonto" or h.get("asset", {}).get("type") == "cash":
+            cash_value += value
+        else:
+            securities_value += value
+
     return {
         "valuation": valuation_val,
+        "cash_value": cash_value,
+        "securities_value": securities_value,
         "unrealizedGains": {"total": unrealized_total, "details": unrealized_details},
-        "dividends": dividends_details,
+        "dividends_ytd": dividends_details_ytd,
+        "ytd_performance": {
+            "kpis": ytd_kpis,
+            "gross_profit": ytd_gross_profit,
+            "dividends_gainGross": ytd_dividends_gainGross,
+            "interest_gainGross": ytd_interest_gainGross,
+            "total_fees": ytd_total_fees,
+            "total_taxes": ytd_total_taxes,
+            "net_profit": ytd_net_profit,
+        },
         "performance_raw": perf_data,
-        "holdings": holdings_list
+        "holdings": holdings_list,
     }
+
 
 @app.get("/api/portfolio/{portfolio_id}/holding/{holding_id}/activities")
 def get_holding_activities(portfolio_id: str, holding_id: str):
@@ -285,31 +438,37 @@ def get_holding_activities(portfolio_id: str, holding_id: str):
     try:
         token = get_valid_token()
     except ValueError:
-        raise HTTPException(status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen.")
+        raise HTTPException(
+            status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen."
+        )
 
     activities = []
     cursor = None
-    
+
     # Die API verwendet Paginierung, daher in einer Schleife alle Aktivitäten abrufen
     while True:
         url = f"{API_BASE_URL}/portfolios/{portfolio_id}/activities?holdingId={holding_id}&limit=500"
         if cursor:
             url += f"&cursor={cursor}"
-            
+
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
         resp = requests.get(url, headers=headers)
-        
+
         if resp.status_code != 200:
-            raise HTTPException(status_code=resp.status_code, detail=f"Parqet API Fehler beim Abrufen der Aktivitäten: {resp.text}")
-            
+            raise HTTPException(
+                status_code=resp.status_code,
+                detail=f"Parqet API Fehler beim Abrufen der Aktivitäten: {resp.text}",
+            )
+
         data = resp.json()
         activities.extend(data.get("activities", []))
-        
+
         cursor = data.get("cursor")
         if not cursor:
             break
-            
+
     return {"activities": activities}
+
 
 @app.get("/", response_class=HTMLResponse)
 def read_root():
@@ -357,8 +516,11 @@ def read_root():
             
             <!-- Loading State -->
             <div id="loading" class="flex flex-col items-center justify-center py-24 text-center">
-                <div class="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                <p id="loading-text" class="text-gray-400 font-medium">Lade Portfolios von Parqet...</p>
+                <div id="loading-spinner-container">
+                    <div class="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+                    <p id="loading-text" class="text-gray-400 font-medium">Lade Portfolios von Parqet...</p>
+                </div>
+                <div id="error-container"></div>
             </div>
             
             <!-- Portfolios Overview View -->
@@ -392,7 +554,9 @@ def read_root():
                 </div>
 
                 <!-- KPI Metric Cards -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="detail-summary-cards"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="detail-summary-cards">
+                    <!-- KPI Kacheln werden hier per JS eingefügt -->
+                </div>
 
                 <!-- Charts Grid -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -406,7 +570,7 @@ def read_root():
                         </div>
                     </div>
                     <div class="glass-card p-6 lg:col-span-2">
-                        <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Top Positionen nach Wert</h3>
+                        <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">ETF-Verteilung nach Wert</h3>
                         <div class="w-full h-64 relative">
                             <canvas id="topHoldingsChart"></canvas>
                         </div>
@@ -459,6 +623,10 @@ def read_root():
             let currentHoldings = [];
             let allocationChartInstance = null;
             let topHoldingsChartInstance = null;
+            
+            // Globale Farbpalette und Mapping, um konsistente Farben sicherzustellen
+            const colorPalette = ['#009991', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#eab308', '#6366f1', '#0ea5e9', '#f43f5e', '#84cc16'];
+            let assetColorMap = {};
 
             async function loadPortfolios() {
                 try {
@@ -523,7 +691,8 @@ def read_root():
                     document.getElementById('view-portfolios').style.display = 'block';
                 } catch (err) {
                     document.getElementById('loading').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium">Fehler beim Laden: ${err.message}</div>`;
-                }
+                    document.getElementById('loading').style.display = 'flex';
+                 }
             }
 
             async function loadDetails(portfolioId, portfolioName) {
@@ -537,9 +706,23 @@ def read_root():
                     if (!res.ok) throw new Error(await res.text());
                     
                     const data = await res.json();
-                    const holdings = data.holdings || [];
+                    // Filtere Holdings, die nur "Asset" heißen, direkt nach dem Laden heraus
+                    const holdings = (data.holdings || []).filter(h => {
+                        const assetName = (h.asset?.name || '').trim().toLowerCase();
+                        return assetName !== 'asset' && assetName !== 'verrechnungskonto';
+                    });
                     currentHoldings = holdings; // Speichere die Holdings für den "Zurück"-Button
                     
+                    // Erstelle eine Farbzuordnung für alle Assets im Portfolio
+                    assetColorMap = {};
+                    let colorIndex = 0;
+                    holdings.forEach(h => {
+                        const assetName = h.asset?.name || h.nickname || h.name || h.title || 'Unbekanntes Asset';
+                        if (!assetColorMap[assetName]) {
+                            assetColorMap[assetName] = colorPalette[colorIndex++ % colorPalette.length];
+                        }
+                    });
+
                     let valuation = data.valuation?.atIntervalEnd || data.valuation?.current || data.valuation?.value || 0;
                     if (!valuation || valuation === 0) {
                         valuation = holdings.reduce((sum, h) => {
@@ -549,9 +732,20 @@ def read_root():
                     }
 
                     const unrealizedTotal = data.unrealizedGains?.total ?? 0;
-                    const divGross = data.dividends?.gainGross ?? 0;
-                    const divNet = data.dividends?.gainNet ?? 0;
-                    const divTaxes = data.dividends?.taxes ?? 0;
+                    const divGrossYTD = data.dividends_ytd?.gainGross ?? 0;
+                    const divNetYTD = data.dividends_ytd?.gainNet ?? 0;
+                    const divTaxesYTD = data.dividends_ytd?.taxes ?? 0;
+
+                    // YTD Performance Daten
+                    const ytd_performance = data.ytd_performance;
+                    const ytd_kpis = ytd_performance?.kpis || {};
+                    const ytd_gross_profit = ytd_performance?.gross_profit ?? 0;
+                    const ytd_dividends_gainGross = ytd_performance?.dividends_gainGross ?? 0;
+                    const ytd_interest_gainGross = ytd_performance?.interest_gainGross ?? 0;
+                    const ytd_total_fees = ytd_performance?.total_fees ?? 0;
+                    const ytd_total_taxes = ytd_performance?.total_taxes ?? 0;
+                    const ytd_net_profit = ytd_performance?.net_profit ?? 0;
+
 
                     // Details für nicht realisierte Gewinne aus dem Backend holen
                     const unrealizedDetails = data.unrealizedGains?.details || [];
@@ -569,10 +763,23 @@ def read_root():
                     });
                     unrealizedDetailsHtml += '</ul>';
 
+                   // Erstelle die Details für die Gesamtwert-Kachel
+                   const cash_value = data.cash_value || 0;
+                   const securities_value = data.securities_value || 0;
+                   const cash_percent = valuation > 0 ? (cash_value / valuation * 100).toFixed(1) : 0;
+                   const securities_percent = valuation > 0 ? (securities_value / valuation * 100).toFixed(1) : 0;
+                   const valuationDetailsHtml = `
+                        <div class="details-content mt-auto pt-2 border-t border-white/5 text-xs space-y-1.5" style="display: none;">
+                            <div class="flex justify-between text-gray-400"><span>Wertpapiere:</span> <span class="font-medium text-gray-200">${Number(securities_value).toLocaleString('de-DE', {style:'currency', currency:'EUR'})} (${securities_percent}%)</span></div>
+                            <div class="flex justify-between text-gray-400"><span>Cash:</span> <span class="font-medium text-gray-200">${Number(cash_value).toLocaleString('de-DE', {style:'currency', currency:'EUR'})} (${cash_percent}%)</span></div>
+                        </div>
+                   `;
+
                    document.getElementById('detail-summary-cards').innerHTML = `
-                       <div class="glass-card p-6">
+                       <div class="glass-card p-6 flex flex-col cursor-pointer lg:col-span-1" onclick="toggleDetails(this)">
                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Gesamtwert</h3>
                            <div class="text-2xl font-bold text-gray-100">${Number(valuation).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}</div>
+                           ${valuationDetailsHtml}
                        </div>
                        <div class="glass-card p-6 flex flex-col cursor-pointer" onclick="toggleDetails(this)">
                            <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Nicht realisierte Gewinne</h3>
@@ -580,11 +787,30 @@ def read_root():
                            <div class="details-content mt-auto pt-2 border-t border-white/5" style="display: none;">${unrealizedDetailsHtml}</div>
                        </div>
                        <div class="glass-card p-6 flex flex-col cursor-pointer" onclick="toggleDetails(this)">
-                           <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Dividenden (Brutto)</h3>
-                           <div class="text-2xl font-bold text-blue-400">${Number(divGross).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}</div>
+                           <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Dividenden (YTD)</h3>
+                           <div class="text-2xl font-bold text-blue-400">${Number(divGrossYTD).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}</div>
                            <div class="details-content mt-auto pt-2 border-t border-white/5 text-xs space-y-1.5" style="display: none;">
-                               <div class="flex justify-between text-gray-400"><span>Netto:</span> <span class="font-medium text-gray-200">${Number(divNet).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
-                               <div class="flex justify-between text-gray-400"><span>Steuern:</span> <span class="font-medium text-gray-200">${Number(divTaxes).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                               <div class="flex justify-between text-gray-400"><span>Netto:</span> <span class="font-medium text-gray-200">${Number(divNetYTD).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                               <div class="flex justify-between text-gray-400"><span>Steuern:</span> <span class="font-medium text-gray-200">${Number(divTaxesYTD).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                           </div>
+                       </div>
+                       <div class="glass-card p-6 flex flex-col cursor-pointer" onclick="toggleDetails(this)">
+                           <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Rendite (YTD)</h3>
+                           <div class="text-2xl font-bold ${ytd_gross_profit >= 0 ? 'text-emerald-400' : 'text-red-400'}">${Number(ytd_gross_profit).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'})}</div>
+                           <div class="details-content mt-auto pt-2 border-t border-white/5 text-xs space-y-1.5" style="display: none;">
+                                <div class="flex justify-between text-gray-400"><span>IZF (XIRR):</span> <span class="font-medium text-gray-200 ${formatPercentage(ytd_kpis?.kpis?.inInterval?.xirr || 0).color}">${formatPercentage(ytd_kpis?.kpis?.inInterval?.xirr || 0).arrow} ${((ytd_kpis?.kpis?.inInterval?.xirr || 0) * 100).toFixed(2)}%</span></div>
+                                <div class="flex justify-between text-gray-400"><span>TTWROR:</span> <span class="font-medium text-gray-200 ${formatPercentage(ytd_kpis?.kpis?.inInterval?.ttwror || 0).color}">${formatPercentage(ytd_kpis?.kpis?.inInterval?.ttwror || 0).arrow} ${((ytd_kpis?.kpis?.inInterval?.ttwror || 0) * 100).toFixed(2)}%</span></div>
+                                <hr class="border-white/10 my-1">
+                                <div class="flex justify-between text-gray-400"><span>Kursgewinne:</span> <span class="font-medium text-gray-200">${Number(ytd_kpis?.unrealizedGains?.inInterval?.gainGross || 0).toLocaleString('de-DE', {style:'currency', currency:'EUR'})} <span class="${formatPercentage(ytd_kpis?.unrealizedGains?.inInterval?.returnGross || 0).color}">${formatPercentage(ytd_kpis?.unrealizedGains?.inInterval?.returnGross || 0).arrow}${formatPercentage(ytd_kpis?.unrealizedGains?.inInterval?.returnGross || 0).value}</span></span></div>
+                                <div class="flex justify-between text-gray-400"><span>Realisiert (Brutto):</span> <span class="font-medium text-gray-200">${Number(ytd_kpis?.realizedGains?.inInterval?.gainGross || 0).toLocaleString('de-DE', {style:'currency', currency:'EUR'})} <span class="${formatPercentage(ytd_kpis?.realizedGains?.inInterval?.returnGross || 0).color}">${formatPercentage(ytd_kpis?.realizedGains?.inInterval?.returnGross || 0).arrow}${formatPercentage(ytd_kpis?.realizedGains?.inInterval?.returnGross || 0).value}</span></span></div>
+                                <div class="flex justify-between text-gray-400"><span>Dividenden (Brutto):</span> <span class="font-medium text-gray-200">${Number(ytd_dividends_gainGross).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                                <div class="flex justify-between text-gray-400"><span>Zinsen (Brutto):</span> <span class="font-medium text-gray-200">${Number(ytd_interest_gainGross).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                                <hr class="border-white/10 my-1">
+                                <div class="flex justify-between text-gray-400"><span>Gewinn:</span> <span class="font-medium text-gray-200">${Number(ytd_gross_profit).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                                <div class="flex justify-between text-gray-400"><span>Steuern:</span> <span class="font-medium text-gray-200">${Number(ytd_total_taxes).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                                <div class="flex justify-between text-gray-400"><span>Gebühren:</span> <span class="font-medium text-gray-200">${Number(ytd_total_fees).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
+                                <hr class="border-white/10 my-1">
+                                <div class="flex justify-between text-gray-400"><span>Nettogewinn:</span> <span class="font-medium text-gray-200">${Number(ytd_net_profit).toLocaleString('de-DE', {style:'currency', currency:'EUR'})}</span></div>
                            </div>
                        </div>
                    `;
@@ -637,7 +863,9 @@ def read_root():
                     document.getElementById('loading').style.display = 'none';
                     document.getElementById('view-details').style.display = 'block';
                 } catch (err) {
-                    document.getElementById('loading').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium">Fehler beim Laden der Details: ${err.message}</div>`;
+                    document.getElementById('loading-spinner-container').style.display = 'none';
+                    document.getElementById('error-container').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium">Fehler beim Laden der Details: ${err.message}</div>`;
+                    document.getElementById('loading').style.display = 'flex';
                 }
             }
 
@@ -650,7 +878,7 @@ def read_root():
             }
 
             function createHoldingRow(h) {
-                        const assetName = h.asset?.name || h.nickname || h.name || h.title || 'Unbekanntes Asset';
+                        const assetName = h.asset?.name || h.nickname || h.name || h.title || 'Unbekanntes Asset'; // Wird bereits gefiltert, Fallback bleibt zur Sicherheit
                         let assetType = h.asset?.type || h.type || 'security';
                         const shares = h.position?.shares || h.shares || h.amount || 0;
 
@@ -681,7 +909,7 @@ def read_root():
                 const groupedHoldings = {};
                 holdings.forEach(h => {
                     const assetName = h.asset?.name || h.nickname || h.name || h.title || 'Unbekanntes Asset';
-                    let assetType = h.asset?.type || h.type || 'security';
+                    let assetType = h.asset?.type || h.type || 'security'; // Die Filterung geschieht bereits in loadDetails
                     if (assetType === 'security') {
                         if (assetName.toLowerCase().includes('etf')) assetType = 'ETF';
                         else if (assetName.toLowerCase().includes('fonds')) assetType = 'Fonds';
@@ -736,25 +964,37 @@ def read_root():
                     }
                 });
 
-                // --- Top Holdings Chart (unverändert) ---
-                const sortedHoldings = [...holdings].map(h => ({
-                    name: h.asset?.name || h.nickname || 'Asset',
-                    value: h.position?.currentValue || ((h.position?.shares || 0) * (h.quote?.price || 0))
-                })).sort((a, b) => b.value - a.value).slice(0, 5);
+                // --- ETF-Verteilung Chart ---
+                const etfHoldings = holdings.filter(h => {
+                    const assetName = (h.asset?.name || h.nickname || h.name || h.title || '').toLowerCase();
+                    const assetType = h.asset?.type || h.type || 'security';
+                    return assetType === 'security' && assetName.includes('etf');
+                });
 
+                const sortedHoldings = etfHoldings.map(h => {
+                    const name = h.asset?.name || h.nickname || h.name || h.title || 'Unbekannter ETF';
+                    const value = h.position?.currentValue || ((h.position?.shares || 0) * (h.quote?.price || 0));
+                    return { name, value };
+                })
+                .filter(h => h.value > 0) // Nur Positionen mit einem Wert > 0 anzeigen
+                .sort((a, b) => b.value - a.value);
+
+                // Der Filter für "Verrechnungskonto" wird bereits beim Laden der Daten angewendet,
+                // daher ist hier keine zusätzliche Filterung mehr nötig.
                 const topLabels = sortedHoldings.map(h => h.name);
                 const topValues = sortedHoldings.map(h => h.value);
+                const topColors = sortedHoldings.map(h => assetColorMap[h.name] || '#64748b');
 
                 if (topHoldingsChartInstance) topHoldingsChartInstance.destroy();
                 const ctxTop = document.getElementById('topHoldingsChart').getContext('2d');
                 topHoldingsChartInstance = new Chart(ctxTop, {
                     type: 'bar',
                     data: {
-                        labels: topLabels.length ? topLabels : ['Keine Daten'],
+                        labels: topLabels.length ? topLabels.map(label => label.length > 25 ? label.substring(0, 22) + '...' : label) : ['Keine Daten'],
                         datasets: [{
                             label: 'Gesamtwert (€)',
                             data: topValues.length ? topValues : [0],
-                            backgroundColor: '#009991',
+                            backgroundColor: topColors,
                             borderRadius: 8
                         }]
                     },
@@ -774,8 +1014,18 @@ def read_root():
                 document.getElementById('allocation-chart-title').textContent = `${assetType}-Verteilung`;
                 document.getElementById('allocation-chart-back-btn').style.display = 'block';
 
-                const labels = holdingsOfType.map(h => h.asset?.name || h.nickname || 'Asset');
-                const values = holdingsOfType.map(h => h.position?.currentValue || h.currentValue || h.value || h.marketValue || 0);
+                // Verwende die exakt gleiche Logik wie beim Bar-Chart, um Konsistenz zu gewährleisten
+                const positions = holdingsOfType.map(h => {
+                    const name = h.asset?.name || h.nickname || h.name || h.title || 'Unbekannter ETF';
+                    const value = h.position?.currentValue || ((h.position?.shares || 0) * (h.quote?.price || 0));
+                    return { name, value };
+                })
+                .filter(h => h.value > 0) // Nur Positionen mit einem Wert > 0 anzeigen
+                .sort((a, b) => b.value - a.value);
+
+                const labels = positions.map(p => p.name);
+                const values = positions.map(p => p.value);
+                const colors = positions.map(p => assetColorMap[p.name] || '#64748b');
 
                 if (allocationChartInstance) allocationChartInstance.destroy();
                 const ctxAlloc = document.getElementById('allocationChart').getContext('2d');
@@ -785,7 +1035,7 @@ def read_root():
                         labels: labels,
                         datasets: [{
                             data: values,
-                            backgroundColor: ['#009991', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#eab308', '#6366f1', '#0ea5e9', '#f43f5e', '#84cc16'],
+                            backgroundColor: colors,
                             borderWidth: 0
                         }]
                     },
@@ -883,6 +1133,22 @@ def read_root():
             function closeModal() {
                 document.getElementById('activity-modal').style.display = 'none';
                 document.getElementById('modal-content').innerHTML = '';
+            }
+
+            function formatPercentage(value) {
+                let colorClass = 'text-gray-400'; // Default for 0 or undefined
+                let arrow = '';
+                if (value > 0) {
+                    colorClass = 'text-emerald-400';
+                    arrow = '↑';
+                } else if (value < 0) {
+                    colorClass = 'text-red-400';
+                    arrow = '↓';
+                } else {
+                    colorClass = 'text-gray-400'; // Gelb für 0% ist nicht direkt in Tailwind, daher grau als neutral
+                }
+                const formattedValue = (value * 100).toFixed(2) + '%';
+                return { value: formattedValue, color: colorClass, arrow: arrow };
             }
 
             loadPortfolios();
