@@ -1,18 +1,18 @@
-# Nutze ein schlankes Python-Image
+# Use a slim Python image
 FROM python:3.11-slim
 
-# Arbeitsverzeichnis im Container setzen
+# Set the working directory in the container
 WORKDIR /app
 
-# Abhängigkeiten kopieren und installieren
+# Copy and install dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Den restlichen Code kopieren
+# Copy the rest of the application code
 COPY . .
 
-# Port freigeben
+# Expose the port
 EXPOSE 4444
 
-# Server starten
+# Start the server
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "4444"]
