@@ -2,7 +2,7 @@
 
 A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 (PKCE Flow) for a secure and private connection.
 
-![Dashboard Screenshot](https://raw.githubusercontent.com/andreas-s/etf_dashboard/main/screenshot.png)
+![Dashboard Screenshot](https://raw.githubusercontent.com/andiburger/etf_dashboard/main/screenshot.png)
 
 ## ✨ Features
 
