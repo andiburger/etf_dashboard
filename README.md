@@ -63,12 +63,9 @@ This is the easiest and recommended way to run the application. It uses the pre-
       PARQET_CLIENT_ID="your-client-id-from-parqet"
       ```
 
-3.  **Update `docker-compose.yml`:**
-    - Open the `docker-compose.yml` file.
-    - Replace `dein-github-username` with your actual GitHub username (`andreas-s`).
-      ```yaml
-      image: ghcr.io/andreas-s/etf_dashboard:latest
-      ```
+3.  **Check `docker-compose.yml`:**
+    The `docker-compose.yml` is configured to use the image `ghcr.io/andreas-s/etf_dashboard:latest`. If you have forked this repository, update the image path with your GitHub username.
+
 
 4.  **Log in to GitHub Container Registry (if your package is private):**
     If you forked the repository and the package is private, you need to log in first.

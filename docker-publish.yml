@@ -1,8 +1,10 @@
 name: Build and Push Docker Image
 
 on:
+  workflow_dispatch: # Ermöglicht manuelles Starten des Workflows
   push:
-    branches: [ "main" ] # Trigger the workflow on push events to the main branch
+    branches:
+      - "main" # Löst den Workflow bei einem Push auf den main-Branch aus
 
 jobs:
   build-and-push:
