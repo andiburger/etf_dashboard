@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/andiburger/etf_dashboard:latest
+    image: ghcr.io/andiburger/etf_dashboard:main
     env_file:
       - .env
     ports:
