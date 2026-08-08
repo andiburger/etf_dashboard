@@ -168,7 +168,14 @@ def get_valid_token():
         "client_id": CLIENT_ID,
         "refresh_token": auth_state["refresh_token"],
     }
-    response = requests.post(TOKEN_URL, data=payload)
+    # Explizit data=payload verwenden, da dies ein form-encoded Request ist.
+    # Keine zusätzlichen Header (insb. Content-Type) von anderen Requests übernehmen.
+    headers = {
+        "Accept": "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    response = requests.post(TOKEN_URL, data=payload, headers=headers)
+
     if response.status_code != 200:
         auth_state["access_token"] = None
         auth_state["refresh_token"] = None
@@ -213,7 +220,7 @@ def get_portfolio_details(portfolio_id: str):
         )
 
     url = f"{API_BASE_URL}/performance"
-    headers = {
+    post_headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
         "Content-Type": "application/json",
@@ -225,13 +232,13 @@ def get_portfolio_details(portfolio_id: str):
         "filter": {},
     }
 
-    resp = requests.post(url, json=payload, headers=headers)
+    resp = requests.post(url, json=payload, headers=post_headers)
     perf_data = resp.json() if resp.status_code == 200 else {}
 
     # Zusätzlicher Request für die YTD-Performance-Daten
     ytd_payload = payload.copy()
     ytd_payload["interval"] = {"type": "relative", "value": "ytd"}
-    ytd_resp = requests.post(url, json=ytd_payload, headers=headers)
+    ytd_resp = requests.post(url, json=ytd_payload, headers=post_headers)
     ytd_perf_data = ytd_resp.json() if ytd_resp.status_code == 200 else {}
     ytd_kpis = ytd_perf_data.get("performance", {})
 
@@ -241,8 +248,13 @@ def get_portfolio_details(portfolio_id: str):
     )
 
     # Hole alle Aktivitäten für YTD, um Zinsen zu extrahieren (nicht direkt in ytd_kpis.dividends enthalten)
-    ytd_activities_url = f"{API_BASE_URL}/portfolios/{portfolio_id}/activities?limit=500"  # Annahme: weniger als 500 YTD Aktivitäten
-    ytd_activities_resp = requests.get(ytd_activities_url, headers=headers)
+    ytd_activities_url = (
+        f"{API_BASE_URL}/portfolios/{portfolio_id}/activities?limit=500"
+    )
+    # Verwende einen sauberen Header-Satz für den GET-Request, um Seiteneffekte zu vermeiden
+    get_headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    ytd_activities_resp = requests.get(ytd_activities_url, headers=get_headers)
+
     all_activities = (
         ytd_activities_resp.json().get("activities", [])
         if ytd_activities_resp.status_code == 200
@@ -303,8 +315,6 @@ def get_portfolio_details(portfolio_id: str):
             h["unrealized_gain"] = current_value - purchase_value
         else:
             h["unrealized_gain"] = 0
-
-    # DEBUGGING: Logge alle Holdings mit unrealisierten Gewinnen vor der Filterung
 
     # --- KORREKTE EXTRAKTION LAUT API-DOKUMENTATION ---
     # Die Werte werden direkt aus dem /performance-Endpunkt gelesen, um Genauigkeit zu gewährleisten.
@@ -470,6 +480,48 @@ def get_holding_activities(portfolio_id: str, holding_id: str):
     return {"activities": activities}
 
 
+@app.get("/api/portfolio/{portfolio_id}/performance")
+def get_portfolio_performance(portfolio_id: str, interval: str = "max"):
+    """Holt die Wertentwicklungs-Serie für ein Portfolio für ein bestimmtes Intervall."""
+    try:
+        token = get_valid_token()
+    except ValueError:
+        raise HTTPException(
+            status_code=401, detail="Nicht authentifiziert. Bitte /login besuchen."
+        )
+
+    # Mapping der Frontend-Werte auf die von der Parqet API erwarteten Werte
+    interval_map = {
+        "today": "1d",
+        "7d": "1w",  # Korrektur: Die API erwartet '1w' für 7 Tage
+        "1m": "1m",
+        "1y": "1y",
+        "ytd": "ytd",
+        "max": "max",
+    }
+    api_interval = interval_map.get(interval, "max")
+
+    url = f"{API_BASE_URL}/performance"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "portfolioIds": [portfolio_id],
+        "interval": {"type": "relative", "value": api_interval},
+    }
+
+    resp = requests.post(url, json=payload, headers=headers)
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=resp.status_code, detail=f"Parqet API Fehler: {resp.text}"
+        )
+
+    return resp.json()
+
+
 @app.get("/", response_class=HTMLResponse)
 def read_root():
     """Liefert das vollständig neu gestaltete, fancy Parqet Portfolio Dashboard mit Chart.js Visualisierungen aus."""
@@ -483,6 +535,8 @@ def read_root():
         <!-- Tailwind CSS & Chart.js -->
         <script src="https://cdn.tailwindcss.com"></script>
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/date-fns"></script>
+        <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
         <style>
             :root { --bg: #0b0f17; --surface: #141b2d; --surface-card: #1c263d; --text: #f3f4f6; --text-muted: #9ca3af; --primary: #009991; --primary-hover: #00b3a8; --success: #10b981; --danger: #ef4444; }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg); color: var(--text); min-height: 100vh; }
@@ -558,6 +612,26 @@ def read_root():
                     <!-- KPI Kacheln werden hier per JS eingefügt -->
                 </div>
 
+                <!-- Performance Chart -->
+                <div class="glass-card p-6">
+                    <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
+                        <h3 class="text-lg font-semibold text-gray-200">Wertentwicklung</h3>
+                        <div id="performance-chart-filters" class="flex items-center gap-1 bg-gray-800/60 border border-gray-700 p-1 rounded-lg">
+                            <!-- Filter werden hier per JS eingefügt -->
+                        </div>
+                    </div>
+                    <div class="w-full h-80 relative">
+                        <div id="performance-chart-loading" class="absolute inset-0 bg-surface-card/50 backdrop-blur-sm flex items-center justify-center z-10" style="display: none;">
+                            <div class="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
+                        </div>
+                        <canvas id="performanceChart"></canvas>
+                        <div id="performance-chart-tooltip" class="absolute bg-surface p-2 rounded-lg text-xs shadow-lg pointer-events-none opacity-0 transition-opacity" style="border: 1px solid rgba(255,255,255,0.1);">
+                            <div id="tooltip-date"></div>
+                            <div id="tooltip-value" class="font-bold"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Charts Grid -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="glass-card p-6 lg:col-span-1 flex flex-col items-center justify-center">
@@ -570,7 +644,7 @@ def read_root():
                         </div>
                     </div>
                     <div class="glass-card p-6 lg:col-span-2">
-                        <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">ETF-Verteilung nach Wert</h3>
+                        <h3 id="topHoldingsChart-title" class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">ETF-Verteilung nach Wert</h3>
                         <div class="w-full h-64 relative">
                             <canvas id="topHoldingsChart"></canvas>
                         </div>
@@ -624,6 +698,7 @@ def read_root():
             let currentHoldings = [];
             let allocationChartInstance = null;
             let topHoldingsChartInstance = null;
+            let performanceChartInstance = null;
             
             // Globale Farbpalette und Mapping, um konsistente Farben sicherzustellen
             const colorPalette = ['#009991', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#ef4444', '#eab308', '#6366f1', '#0ea5e9', '#f43f5e', '#84cc16'];
@@ -819,6 +894,9 @@ def read_root():
 
                     renderCharts(holdings);
 
+                    // Initialisiere den Performance Chart mit dem Standard-Intervall 'max'
+                    renderPerformanceChartFilters(portfolioId);
+
                     const activeHoldings = holdings.filter(h => (h.position?.shares || h.shares || h.amount || 0) > 0);
                     const zeroHoldings = holdings.filter(h => (h.position?.shares || h.shares || h.amount || 0) <= 0);
 
@@ -869,9 +947,178 @@ def read_root():
                     const retryButton = `<button onclick="loadDetails('${portfolioId}', '${portfolioName}')" class="mt-4 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition">Erneut versuchen</button>`;
 
                     document.getElementById('loading-spinner-container').style.display = 'none';
-                    document.getElementById('error-container').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium">Fehler beim Laden der Details: ${err.message}</div>`;
                     document.getElementById('error-container').innerHTML = `<div class="p-6 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 font-medium text-center"><strong>Fehler beim Laden der Details:</strong><br>${err.message}${retryButton}</div>`;
                     document.getElementById('loading').style.display = 'flex';
+                }
+            }
+
+            function renderPerformanceChartFilters(portfolioId) {
+                const filterContainer = document.getElementById('performance-chart-filters');
+                filterContainer.innerHTML = '';
+                const intervals = { 'Today': 'today', '7D': '7d', '1M': '1m', '1Y': '1y', 'YTD': 'ytd', 'Max': 'max' };
+                
+                Object.entries(intervals).forEach(([label, value], index) => {
+                    const button = document.createElement('button');
+                    button.textContent = label;
+                    button.className = 'px-3 py-1 text-xs font-semibold rounded-md transition-colors';
+                    button.onclick = () => {
+                        loadPerformanceChart(portfolioId, value);
+                        // Update active button style
+                        filterContainer.querySelectorAll('button').forEach(btn => btn.classList.remove('bg-teal-500', 'text-white'));
+                        button.classList.add('bg-teal-500', 'text-white');
+                    };
+                    filterContainer.appendChild(button);
+
+                    // Trigger den 'max' Button als Standard
+                    if (value === 'max') {
+                        button.click();
+                    }
+                });
+            }
+
+            async function loadPerformanceChart(portfolioId, interval) {
+                const loadingOverlay = document.getElementById('performance-chart-loading');
+                const chartCanvas = document.getElementById('performanceChart');
+                loadingOverlay.style.display = 'flex';
+
+                try {
+                    const res = await fetch(`/api/portfolio/${portfolioId}/performance?interval=${interval}`);
+                    if (!res.ok) throw new Error(await res.text());
+                    const data = await res.json();
+
+                    // Die Parqet API liefert die Zeitreihe im 'charts'-Array
+                    const series = data.charts || [];
+                    if (series.length === 0) {
+                        // Behandelt den Fall, dass für kurze Intervalle (z.B. 7d) keine Daten kommen
+                        if (performanceChartInstance) {
+                            performanceChartInstance.destroy();
+                            performanceChartInstance = null;
+                        }
+                        console.warn(`Keine Performance-Daten für das Intervall "${interval}" erhalten.`);
+                        const ctx = chartCanvas.getContext('2d');
+                        ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+                        ctx.fillStyle = '#6b7280';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('Für diesen Zeitraum sind keine Daten verfügbar.', chartCanvas.width / 2, chartCanvas.height / 2);
+                        return;
+                    }
+                    const labels = series.map(p => new Date(p.date));
+                    const values = series.map(p => p.values.history);
+
+                    const isPositive = values.length > 1 && values[values.length - 1] >= values[0];
+                    const chartColor = isPositive ? '#10b981' : '#ef4444';
+
+                    if (performanceChartInstance) {
+                        performanceChartInstance.destroy();
+                    }
+                    const ctx = document.getElementById('performanceChart').getContext('2d');
+
+                    // Gradient für den Chart erstellen 
+                    const gradient = ctx.createLinearGradient(0, 0, 0, 320);
+                    gradient.addColorStop(0, `${chartColor}40`); // 25% Opacity
+                    gradient.addColorStop(1, `${chartColor}00`); // 0% Opacity
+
+                    performanceChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Portfolio Wert',
+                                data: values,
+                                borderColor: chartColor,
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                pointHoverRadius: 5,
+                                pointBackgroundColor: chartColor,
+                                tension: 0.1,
+                                fill: true,
+                                backgroundColor: gradient,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: {
+                                mode: 'index',
+                                intersect: false,
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { 
+                                    enabled: false, // Deaktiviere das Standard-Tooltip
+                                    external: (context) => {
+                                        // Tooltip Element
+                                        const tooltipEl = document.getElementById('performance-chart-tooltip');
+
+                                        // Verstecke Tooltip, wenn keine Interaktion stattfindet
+                                        const tooltipModel = context.tooltip;
+                                        if (tooltipModel.opacity === 0) {
+                                            tooltipEl.style.opacity = 0;
+                                            return;
+                                        }
+
+                                        // Setze den Text
+                                        if (tooltipModel.body) {
+                                            const dataPoints = tooltipModel.dataPoints[0];
+                                            // dataPoints.label ist bereits ein formatierter String von der Chart-Bibliothek.
+                                            // Wir verwenden ihn direkt, anstatt ihn neu zu parsen.
+                                            const dateString = dataPoints.label;
+                                            const value = dataPoints.raw;
+
+                                            const tooltipDateEl = document.getElementById('tooltip-date');
+                                            const tooltipValueEl = document.getElementById('tooltip-value');
+                                            tooltipDateEl.innerText = dateString;
+                                            tooltipValueEl.innerText = Number(value).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+                                        }
+
+                                        const { offsetLeft: positionX, offsetTop: positionY } = context.chart.canvas;
+
+                                        // Positioniere das Tooltip über dem Mauszeiger
+                                        tooltipEl.style.opacity = 1;
+                                        tooltipEl.style.left = positionX + tooltipModel.caretX + 'px';
+                                        tooltipEl.style.top = positionY + tooltipModel.caretY + 'px';
+                                        tooltipEl.style.transform = 'translate(-50%, -120%)';
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    type: 'time',
+                                    time: { unit: 'month', displayFormats: { month: 'MMM yy' } },
+                                    grid: { display: false },
+                                    ticks: { color: '#9ca3af', font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 6 }
+                                },
+                                y: {
+                                    position: 'right',
+                                    grid: { color: 'rgba(255,255,255,0.05)' },
+                                    ticks: {
+                                        color: '#9ca3af',
+                                        font: { size: 11 },
+                                        callback: (value) => `${(value / 1000).toFixed(0)}k`
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                } catch (error) {
+                    // Gib die exakte Fehlermeldung aus dem Backend in der Konsole aus
+                    console.error("--- Exakter Fehler vom Backend ---");
+                    // Wir loggen das gesamte Objekt, um sicherzugehen, dass wir alle Details sehen,
+                    // auch wenn es kein Standard-Error-Objekt mit .message ist.
+                    console.error(error);
+
+                    // Zeige den Fehler direkt im Chart an, damit er nicht übersehen werden kann.
+                    const errorMessage = error.message || JSON.stringify(error);
+
+                    const ctx = chartCanvas.getContext('2d');
+                    if (performanceChartInstance) performanceChartInstance.destroy();
+                    ctx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`Fehler: ${errorMessage}`, chartCanvas.width / 2, chartCanvas.height / 2, chartCanvas.width - 20);
+                } finally {
+                    loadingOverlay.style.display = 'none';
                 }
             }
 
@@ -974,13 +1221,14 @@ def read_root():
                 const etfHoldings = holdings.filter(h => {
                     const assetName = (h.asset?.name || h.nickname || h.name || h.title || '').toLowerCase();
                     const assetType = h.asset?.type || h.type || 'security';
-                    return assetType === 'security' && assetName.includes('etf');
+                    return assetType === 'security' && (assetName.includes('etf') || assetName.includes('fonds'));
                 });
+                document.querySelector('#topHoldingsChart-title').textContent = 'ETF & Fonds-Verteilung nach Wert';
 
                 const sortedHoldings = etfHoldings.map(h => {
                     const name = h.asset?.name || h.nickname || h.name || h.title || 'Unbekannter ETF';
                     const value = h.position?.currentValue || ((h.position?.shares || 0) * (h.quote?.price || 0));
-                    return { name, value };
+                    return { id: h.id, name, value };
                 })
                 .filter(h => h.value > 0) // Nur Positionen mit einem Wert > 0 anzeigen
                 .sort((a, b) => b.value - a.value);
@@ -997,7 +1245,7 @@ def read_root():
                     type: 'bar',
                     data: {
                         labels: topLabels.length ? topLabels.map(label => label.length > 25 ? label.substring(0, 22) + '...' : label) : ['Keine Daten'],
-                        datasets: [{
+                        datasets: [{ 
                             label: 'Gesamtwert (€)',
                             data: topValues.length ? topValues : [0],
                             backgroundColor: topColors,
@@ -1007,7 +1255,18 @@ def read_root():
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { display: false } },
+                        onClick: (evt, elements) => {
+                            if (elements.length > 0) {
+                                const clickedIndex = elements[0].index;
+                                const clickedHolding = sortedHoldings[clickedIndex];
+                                if (clickedHolding && clickedHolding.id) {
+                                    loadActivities(currentPortfolio.id, clickedHolding.id, clickedHolding.name);
+                                }
+                            }
+                        },
+                        plugins: { 
+                            legend: { display: false } 
+                        },
                         scales: {
                             x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 11 } } },
                             y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9ca3af', font: { size: 11 } } }
@@ -1015,7 +1274,7 @@ def read_root():
                     }
                 });
             }
-
+            
             function renderDeepDiveChart(assetType, holdingsOfType) {
                 document.getElementById('allocation-chart-title').textContent = `${assetType}-Verteilung`;
                 document.getElementById('allocation-chart-back-btn').style.display = 'block';
