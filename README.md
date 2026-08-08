@@ -1,13 +1,13 @@
 # Parqet Portfolio Dashboard
 
-A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via OAuth 2.0 (PKCE Flow) for a secure and private connection.
+A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 (PKCE Flow) for a secure and private connection.
 
-![Screenshot des Dashboards](https://user-images.githubusercontent.com/your-username/your-repo/placeholder.png)
-*(Placeholder: You can add a screenshot of your dashboard here)*
+![Dashboard Screenshot](https://raw.githubusercontent.com/andreas-s/etf_dashboard/main/screenshot.png)
 
 ## ✨ Features
 
 - **Secure Authentication:** Utilizes the official and secure Parqet OAuth 2.0 PKCE Flow. Your credentials remain protected.
+- **Multi-Architecture Docker Image:** Automatically built images for `amd64` (standard PCs) and `arm64` (e.g., Raspberry Pi, Apple Silicon).
 - **Portfolio Overview:** Displays a list of all portfolios you have granted access to.
 - **Interactive Detail Dashboard:**
   - **KPI Cards:** At-a-glance view of key metrics like total value, unrealized gains, and dividends.
@@ -15,7 +15,7 @@ A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. 
   - **Asset Allocation:** Interactive doughnut chart showing the distribution of your assets across classes (ETFs, Stocks, Crypto, etc.).
   - **Chart Deep Dive:** Click on a sector in the doughnut chart (e.g., "ETF") to get a detailed view of the individual positions within that sector.
   - **Top Holdings:** A bar chart displays your largest positions by current market value.
-- **Detailed Holdings List:**
+- **Detailed Holdings Table:**
   - Shows all active positions with shares, current price, and total value.
   - Positions with zero shares are hidden in a collapsible section to maintain a clean view.
   - **Activity History:** Click on any position in the table to open a modal with the complete transaction history (buys, sells, dividends) for that holding.
@@ -23,7 +23,7 @@ A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. 
 
 ## 🛠️ Tech Stack
 
-- **Backend:** Python 3 mit **FastAPI**
+- **Backend:** Python 3 with **FastAPI**
 - **Frontend:** Vanilla JavaScript, HTML5, **Tailwind CSS**
 - **API Communication:** `requests`
 - **Authentication:** `pkce` for the OAuth 2.0 Flow
@@ -31,61 +31,84 @@ A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. 
 
 ## 🚀 Setup & Installation
 
-Follow these steps to run the dashboard locally:
+There are two recommended ways to run the application: using Docker (easiest) or manually with Python.
 
 ### 1. Prerequisites
 
-- Python 3.8+
-- A Parqet account
+- A **Parqet Account**.
+- **Docker** and **Docker Compose** (for the Docker method).
+- **Python 3.8+** (for the manual installation).
 
 ### 2. Set up a Parqet Connect Integration
 
 1.  Go to the Parqet Developer Console and log in.
 2.  Create a new integration.
-3.  Note down the **Client ID**.
+3.  Copy the **Client ID**.
 4.  Under "Redirect URIs", add the following URL: `http://localhost:4444/callback`
 
-### 3. Local Installation
+### 3. Running with Docker (Recommended)
+
+This is the easiest and recommended way to run the application. It uses the pre-built, multi-architecture image from the GitHub Container Registry.
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/your-username/etf_dashboard.git
+    git clone https://github.com/andreas-s/etf_dashboard.git # or your fork
     cd etf_dashboard
     ```
 
-2.  **Create and activate a virtual environment:**
-    ```bash
-    # macOS / Linux
-    python3 -m venv venv
-    source venv/bin/activate
-
-    # Windows
-    python -m venv venv
-    venv\Scripts\activate
-    ```
-
-3.  **Install dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-4.  **Configure environment variables:**
+2.  **Configure environment variables:**
     - Create a file named `.env` in the project's root directory.
     - Add your Parqet Client ID to it:
       ```env
       PARQET_CLIENT_ID="your-client-id-from-parqet"
       ```
 
-### 4. Start the Application
+3.  **Update `docker-compose.yml`:**
+    - Open the `docker-compose.yml` file.
+    - Replace `dein-github-username` with your actual GitHub username (`andreas-s`).
+      ```yaml
+      image: ghcr.io/andreas-s/etf_dashboard:latest
+      ```
 
-Run the following command in your terminal:
+4.  **Log in to GitHub Container Registry (if your package is private):**
+    If you forked the repository and the package is private, you need to log in first.
+    ```bash
+    # Create a Personal Access Token (classic) with `read:packages` scope on GitHub
+    export CR_PAT=YOUR_GITHUB_PAT
+    echo $CR_PAT | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+    ```
 
-```bash
-uvicorn app:app --port 4444 --reload
-```
+5.  **Start the application:**
+    ```bash
+    docker-compose up
+    ```
+    Docker will automatically pull the correct image for your architecture (e.g., `arm64` for a Raspberry Pi) and start the container.
 
-Öffne anschließend deinen Browser und gehe zu **http://localhost:4444**. Du wirst automatisch zur Login-Seite weitergeleitet, um die Verbindung mit Parqet herzustellen.
+### 4. Manual Installation (for Development)
+
+1.  **Clone, create `.env` file, and install dependencies** as described in steps 1, 2 and 4 of the Docker method.
+2.  **Create and activate a virtual environment:**
+    ```bash
+    # macOS / Linux
+    python3 -m venv venv
+    source venv/bin/activate
+    # Windows
+    python -m venv venv
+    venv\Scripts\activate
+    ```
+3.  **Install dependencies:**
+    ```bash
+    pip install -r requirements.txt
+    ```
+4.  **Start the application:**
+    ```bash
+    uvicorn app:app --port 4444 --reload
+    ```
+
+### Accessing the Dashboard
+
+Once the application is running (either via Docker or manually), open your browser and navigate to **http://localhost:4444**. You will be automatically redirected to the login page to authorize the application with your Parqet account.
 
 ---
 
-*Disclaimer: Dies ist ein Community-Projekt und steht in keiner offiziellen Verbindung zu Parqet. Die Nutzung erfolgt auf eigene Gefahr.*
+*Disclaimer: This is a community project and is not officially affiliated with Parqet. Use at your own risk.*
