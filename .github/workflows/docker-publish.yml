@@ -37,6 +37,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          tags: |
+            # Erstellt den 'latest' Tag bei jedem Push auf den main Branch
+            type=edge,branch=main
+            # Erstellt einen Tag mit dem Branch-Namen (z.B. 'main')
+            type=ref,event=branch
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5

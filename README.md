@@ -52,7 +52,7 @@ This is the easiest and recommended way to run the application. It uses the pre-
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/andreas-s/etf_dashboard.git # or your fork
+    git clone https://github.com/andiburger/etf_dashboard.git # or your fork
     cd etf_dashboard
     ```
 
@@ -64,7 +64,7 @@ This is the easiest and recommended way to run the application. It uses the pre-
       ```
 
 3.  **Check `docker-compose.yml`:**
-    The `docker-compose.yml` is configured to use the image `ghcr.io/andreas-s/etf_dashboard:latest`. If you have forked this repository, update the image path with your GitHub username.
+    The `docker-compose.yml` is configured to use the image `ghcr.io/andiburger/etf_dashboard:latest`. If you have forked this repository, update the image path with your GitHub username.
 
 
 4.  **Log in to GitHub Container Registry (if your package is private):**
@@ -72,7 +72,7 @@ This is the easiest and recommended way to run the application. It uses the pre-
     ```bash
     # Create a Personal Access Token (classic) with `read:packages` scope on GitHub
     export CR_PAT=YOUR_GITHUB_PAT
-    echo $CR_PAT | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+    echo $CR_PAT | docker login ghcr.io -u andiburger --password-stdin
     ```
 
 5.  **Start the application:**
