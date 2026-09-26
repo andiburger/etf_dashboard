@@ -613,14 +613,14 @@ def read_root():
                 </div>
 
                 <!-- Performance Chart -->
-                <div class="glass-card p-6">
+                <div class="glass-card p-6 min-w-0">
                     <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-6">
                         <h3 class="text-lg font-semibold text-gray-200">Wertentwicklung</h3>
                         <div id="performance-chart-filters" class="flex items-center gap-1 bg-gray-800/60 border border-gray-700 p-1 rounded-lg">
                             <!-- Filter werden hier per JS eingefügt -->
                         </div>
                     </div>
-                    <div class="w-full h-80 relative">
+                    <div class="w-full h-80 relative overflow-hidden">
                         <div id="performance-chart-loading" class="absolute inset-0 bg-surface-card/50 backdrop-blur-sm flex items-center justify-center z-10" style="display: none;">
                             <div class="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
                         </div>
@@ -634,18 +634,18 @@ def read_root():
 
                 <!-- Charts Grid -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div class="glass-card p-6 lg:col-span-1 flex flex-col items-center justify-center">
+                    <div class="glass-card p-6 lg:col-span-1 flex flex-col items-center justify-center min-w-0 min-h-0">
                         <div class="w-full flex justify-between items-center mb-4">
                             <h3 id="allocation-chart-title" class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Asset-Verteilung</h3>
                             <button id="allocation-chart-back-btn" onclick="renderCharts(currentHoldings)" style="display:none;" class="text-xs text-teal-400 hover:text-teal-300 font-semibold transition bg-teal-500/10 px-2 py-1 rounded-lg border border-teal-500/20">← Zurück</button>
                         </div>
-                        <div class="w-full h-64 relative flex items-center justify-center cursor-pointer">
+                        <div class="w-full h-64 relative flex items-center justify-center cursor-pointer overflow-hidden">
                             <canvas id="allocationChart"></canvas>
                         </div>
                     </div>
-                    <div class="glass-card p-6 lg:col-span-2">
+                    <div class="glass-card p-6 lg:col-span-2 min-w-0 min-h-0">
                         <h3 id="topHoldingsChart-title" class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">ETF-Verteilung nach Wert</h3>
-                        <div class="w-full h-64 relative">
+                        <div class="w-full h-64 relative overflow-hidden">
                             <canvas id="topHoldingsChart"></canvas>
                         </div>
                     </div>
