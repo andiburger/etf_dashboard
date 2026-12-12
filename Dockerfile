@@ -1,18 +1,34 @@
-# Use a slim Python image
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-# Set the working directory in the container
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
 WORKDIR /app
 
-# Copy and install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Create an unprivileged non-login user and an isolated 0700 data directory for tokens
+RUN groupadd --gid 10001 appuser \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin appuser \
+    && mkdir -p /app/data \
+    && chown appuser:appuser /app/data \
+    && chmod 0700 /app/data
 
-# Copy the rest of the application code
-COPY . .
+# Install pinned pure-Python dependencies
+COPY requirements.txt ./
+RUN pip install --only-binary=:all: -r requirements.txt
 
-# Expose the port
+# Copy application source owned by root (read-only to appuser)
+COPY --chown=root:root app.py ./
+COPY --chown=root:root templates ./templates
+RUN chmod 0644 /app/app.py /app/requirements.txt \
+    && chmod -R a-w,a+rX /app/templates
+
+USER 10001:10001
+
 EXPOSE 4444
 
-# Start the server
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "4444"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4444/health', timeout=4)" || exit 1
+
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "4444", "--no-server-header", "--limit-concurrency", "64", "--timeout-graceful-shutdown", "10"]

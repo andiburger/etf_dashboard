@@ -1,10 +1,22 @@
 services:
   app:
-    image: ghcr.io/andiburger/etf_dashboard:main
+    image: ghcr.io/andiburger/etf_dashboard:latest
+    build: .
+    container_name: parqet_etf_dashboard
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16M,mode=1777,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file:
       - .env
-    environment:
-      # Setzt die Redirect-URI aus der .env-Datei, mit Fallback auf localhost
-      - REDIRECT_URI=${REDIRECT_URI:-http://localhost:4444/callback}
     ports:
       - "4444:4444"
+    volumes:
+      - etf_dashboard_data:/app/data
+
+volumes:
+  etf_dashboard_data:

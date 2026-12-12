@@ -1,116 +1,100 @@
 # Parqet Portfolio Dashboard
 
-A sleek, self-hosted dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 (PKCE Flow) for a secure and private connection.
+A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 PKCE flow (`portfolio:read` scope) for a secure and private connection.
 
 ![Dashboard Screenshot](./screenshot.png)
 
 ## ✨ Features
 
-- **Secure Authentication:** Utilizes the official and secure Parqet OAuth 2.0 PKCE Flow. Your credentials remain protected.
-- **Multi-Architecture Docker Image:** Automatically built images for `amd64` (standard PCs) and `arm64` (e.g., Raspberry Pi, Apple Silicon).
-- **Portfolio Overview:** Displays a list of all portfolios you have granted access to.
-- **Interactive Detail Dashboard:**
-  - **KPI Cards:** At-a-glance view of key metrics like total value, unrealized gains, and dividends.
-  - **Clickable Details:** Click on the unrealized gains or dividend cards to see a detailed breakdown (e.g., gains per ETF).
-  - **Asset Allocation:** Interactive doughnut chart showing the distribution of your assets across classes (ETFs, Stocks, Crypto, etc.).
-  - **Chart Deep Dive:** Click on a sector in the doughnut chart (e.g., "ETF") to get a detailed view of the individual positions within that sector.
-  - **Top Holdings:** A bar chart displays your largest positions by current market value.
-- **Detailed Holdings Table:**
-  - Shows all active positions with shares, current price, and total value.
-  - Positions with zero shares are hidden in a collapsible section to maintain a clean view.
-  - **Activity History:** Click on any position in the table to open a modal with the complete transaction history (buys, sells, dividends) for that holding.
-- **Modern Design:** A clean, dark user interface built with Tailwind CSS.
+- **Secure Authentication & Session Isolation:** Official Parqet OAuth 2.0 PKCE flow (RFC 7636) with browser-bound CSRF state verification and `HttpOnly` session cookies (only SHA-256 session hashes are stored on disk).
+- **Persistent Sessions:** OAuth tokens are stored in an isolated `0700` Docker volume (`0600` file permissions) so container or Raspberry Pi restarts keep your authorized browser signed in.
+- **Automatic LAN / Raspberry Pi Redirect Detection:** Automatically derives and validates the OAuth callback URL (`http://<your-host>:4444/callback`) from the incoming request when `REDIRECT_URI` is not explicitly set.
+- **Multi-Architecture Docker Images & Automated Releases:** Pure-Python ASGI stack built automatically for `linux/amd64`, `linux/arm64` (Raspberry Pi 4/5 64-bit, Apple Silicon), and `linux/arm/v7` (32-bit Raspberry Pi OS) with SBOM & SLSA provenance attestations.
+- **Hardened Security Posture:** Per-request CSP nonces (no `'unsafe-inline'` scripts), read-only container root filesystem, dropped Linux capabilities (`cap_drop: ALL`), Bandit SAST, `pip-audit`, and automated Dependabot updates.
+- **Portfolio Overview & Detail Analytics:**
+  - **KPI Cards:** Total value (with securities vs. cash split), unrealized gains, YTD dividends, and YTD return (XIRR, TTWROR, realized/unrealized gains, dividends, interest, fees, taxes).
+  - **Interactive Performance History:** Historical portfolio chart across `Today`, `7D`, `1M`, `1Y`, `YTD`, and `Max`.
+  - **Asset Allocation & Deep Dive:** Click any sector in the doughnut chart (e.g., `ETF`) to inspect individual positions within that asset class.
+  - **Top Holdings & Activity History:** Bar chart and holdings table with a modal showing full transaction history (buys, sells, dividends, interest) per position.
 
 ## 🛠️ Tech Stack
 
-- **Backend:** Python 3 with **FastAPI**
-- **Frontend:** Vanilla JavaScript, HTML5, **Tailwind CSS**
-- **API Communication:** `requests`
-- **Authentication:** `pkce` for the OAuth 2.0 Flow
-- **Configuration:** `python-dotenv` for environment variables
+- **Backend:** Python 3.12 with **Starlette** (pure-Python ASGI) & **Uvicorn**
+- **HTTP Client:** Async **`httpx`** with connection pooling and timeouts
+- **Frontend:** Vanilla JavaScript, HTML5, **Tailwind CSS**, **Chart.js 4**
+- **Configuration:** `python-dotenv`
 
 ## 🚀 Setup & Installation
 
-There are two recommended ways to run the application: using Docker (easiest) or manually with Python.
-
 ### 1. Prerequisites
 
-- A **Parqet Account**.
-- **Docker** and **Docker Compose** (for the Docker method).
-- **Python 3.8+** (for the manual installation).
+- A **Parqet Account**
+- **Docker** and **Docker Compose** (recommended), or **Python 3.10+** for manual execution
 
 ### 2. Set up a Parqet Connect Integration
 
-1.  Go to the Parqet Developer Console and log in.
-2.  Create a new integration.
-3.  Copy the **Client ID**.
-4.  Under "Redirect URIs", add the following URL: `http://localhost:4444/callback`
-    - **Important:** If you plan to access the dashboard from another device in your network (e.g., your server has the IP `192.168.1.100`), you must also add `http://192.168.1.100:4444/callback` here.
+1. Log in to the [Parqet Developer Console](https://developer.parqet.com/).
+2. Create a new integration and copy the **Client ID**.
+3. Under **Redirect URIs**, register the URL(s) you will use to access the dashboard:
+   - Local machine: `http://localhost:4444/callback`
+   - Raspberry Pi / LAN server (example IP `192.168.178.50`): `http://192.168.178.50:4444/callback`
 
 ### 3. Running with Docker (Recommended)
 
-This is the easiest and recommended way to run the application. It uses the pre-built, multi-architecture image from the GitHub Container Registry.
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/andiburger/etf_dashboard.git
+   cd etf_dashboard
+   ```
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/andiburger/etf_dashboard.git # or your fork
-    cd etf_dashboard
-    ```
+2. **Configure environment variables:**
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` and set your `PARQET_CLIENT_ID`:
+   ```dotenv
+   PARQET_CLIENT_ID="your-client-id-from-parqet"
 
-2.  **Configure environment variables:**
-    - Create a file named `.env` in the project's root directory.
-    - Add your Parqet Client ID to it:
-      ```dotenv
-      # Your Client ID from the Parqet Developer Console
-      PARQET_CLIENT_ID="your-client-id-from-parqet"
+   # Optional: force a fixed callback URL instead of auto-detecting from Host
+   # REDIRECT_URI="http://192.168.178.50:4444/callback"
 
-      # (Optional) The URL under which the dashboard is accessible in your network.
-      # Only needed if you are NOT running it on localhost.
-      # Example: REDIRECT_URI=http://192.168.1.100:4444/callback
-      ```
+   # Optional: enable ONLY if running behind a trusted reverse proxy (Nginx/Traefik/Caddy)
+   # TRUST_PROXY_HEADERS="false"
+   ```
 
-3.  **Check `docker-compose.yml`:**
-    The `docker-compose.yml` is configured to use the image `ghcr.io/andiburger/etf_dashboard:latest`. If you have forked this repository, update the image path with your GitHub username.
+3. **Start the container:**
+   - Pull the pre-built multi-arch image from GHCR:
+     ```bash
+     docker compose pull
+     docker compose up -d
+     ```
+   - Or build locally right away (e.g., directly on your Raspberry Pi):
+     ```bash
+     docker compose up -d --build
+     ```
 
+### 4. Manual Installation & Running Tests (Development)
 
-4.  **Log in to GitHub Container Registry (if your package is private):**
-    If you forked the repository and the package is private, you need to log in first.
-    ```bash
-    # Create a Personal Access Token (classic) with `read:packages` scope on GitHub
-    export CR_PAT=YOUR_GITHUB_PAT
-    echo $CR_PAT | docker login ghcr.io -u andiburger --password-stdin
-    ```
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
-5.  **Start the application:**
-    ```bash
-    docker-compose up
-    ```
-    Docker will automatically pull the correct image for your architecture (e.g., `arm64` for a Raspberry Pi) and start the container.
+# Run automated unit & security tests
+python -m unittest discover -s tests -v
 
-### 4. Manual Installation (for Development)
+# Start development server
+uvicorn app:app --host 0.0.0.0 --port 4444 --reload
+```
 
-1.  **Clone, create `.env` file, and install dependencies** as described in steps 1, 2 and 4 of the Docker method.
-2.  **Create and activate a virtual environment:**
-    ```bash
-    # macOS / Linux
-    python3 -m venv venv
-    source venv/bin/activate
-    # Windows
-    python -m venv venv
-    venv\Scripts\activate
-    ```
-3.  **Install dependencies:**
-    ```bash
-    pip install -r requirements.txt
-    ```
-4.  **Start the application:**
-    ```bash
-    uvicorn app:app --port 4444 --reload
-    ```
+## 📦 CI/CD, Releases & Security
 
-### Accessing the Dashboard
-
-Once the application is running (either via Docker or manually), open your browser and navigate to **http://localhost:4444**. You will be automatically redirected to the login page to authorize the application with your Parqet account.
+- **CI & Security Audit (`.github/workflows/ci.yml`):** Runs unit/security tests, `bandit` static analysis, `pip-audit` vulnerability checks, and a hardened read-only Docker container smoke test on every push and pull request.
+- **Automated Docker Builds & GitHub Releases (`.github/workflows/docker-publish.yml`):**
+  - Every push to `main` publishes `ghcr.io/<owner>/etf_dashboard:latest` and `:main`.
+  - Pushing a semantic version tag (e.g., `git tag v1.0.0 && git push origin v1.0.0`) — or running the **Build Docker Image & Publish Release** workflow manually via GitHub Actions with `patch` / `minor` / `major` — automatically publishes versioned multi-arch images (`:v1.0.0`, `:1.0.0`, `:1.0`, `:latest`) with SLSA provenance & SBOM attestations and creates a **GitHub Release** with auto-generated release notes.
+- **Dependabot (`.github/dependabot.yml`):** Automatically opens weekly update PRs for Python packages (`pip`), Docker base images (`docker`), and workflow actions (`github-actions`).
+- See [SECURITY.md](./SECURITY.md) for full security details and vulnerability reporting.
 
 ---
 

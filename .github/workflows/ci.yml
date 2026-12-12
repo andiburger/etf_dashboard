@@ -1,0 +1,86 @@
+name: CI & Security Audit
+
+on:
+  pull_request:
+    branches:
+      - "main"
+  push:
+    branches:
+      - "main"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-audit:
+    name: Unit Tests, Bandit SAST & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies & security scanners
+        run: |
+          python -m pip install --upgrade pip
+          pip install --only-binary=:all: -r requirements.txt
+          pip install bandit pip-audit
+
+      - name: Verify Python bytecode compilation
+        run: python -m py_compile app.py
+
+      - name: Run automated unit & security test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run Bandit static security scan (SAST)
+        run: bandit -r app.py -ll -ii
+
+      - name: Audit dependencies for known vulnerabilities (OSV / PyPA)
+        run: pip-audit -r requirements.txt
+
+  docker-smoke-test:
+    name: Docker Build & Hardened Container Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t etf-dashboard:ci-test .
+
+      - name: Run hardened container & verify /health and CSP headers
+        run: |
+          docker run -d \
+            --name etf_ci \
+            --read-only \
+            --tmpfs /tmp:size=16M,mode=1777,noexec,nosuid,nodev \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            -e PARQET_CLIENT_ID="123e4567-e89b-12d3-a456-426614174000" \
+            -p 127.0.0.1:4444:4444 \
+            etf-dashboard:ci-test
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4444/health | grep -q '"ok"'; then
+              echo "Container health check passed!"
+              curl -fsSI http://127.0.0.1:4444/ | grep -i "content-security-policy:"
+              docker rm -f etf_ci
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Container failed health check:"
+          docker logs etf_ci
+          docker rm -f etf_ci
+          exit 1

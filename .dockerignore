@@ -3,25 +3,34 @@
 .gitignore
 .github
 
-# Virtual environment
+# Virtual environments & local config
 venv/
+.venv/
 env/
 .env
+.env.*
+!.env.example
 
-# Secrets
+# Secrets & persisted runtime tokens
 secrets.txt
+data/
 
-# Python
+# Python cache & tests
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+tests/
+.pytest_cache/
 
 # IDEs and OS files
 .vscode/
 .idea/
 .DS_Store
 
-# Other project specific
+# Documentation & compose files not needed inside image
+README.md
+SECURITY.md
+LICENSE
 screenshot.png
-
+docker-compose.yml

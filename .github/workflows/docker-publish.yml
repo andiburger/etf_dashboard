@@ -1,53 +1,222 @@
-name: Build and Push Docker Image
+name: Build Docker Image & Publish Release
 
 on:
-  workflow_dispatch: # Ermöglicht manuelles Starten des Workflows
   push:
     branches:
-      - "main" # Löst den Workflow bei einem Push auf den main-Branch aus
+      - "main"
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      release_bump:
+        description: "Optional: Create a new semantic version tag & GitHub Release"
+        required: false
+        default: "none"
+        type: choice
+        options:
+          - "none"
+          - "patch"
+          - "minor"
+          - "major"
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-push:
+  test:
+    name: Run Verification Suite
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write # Grant permission to write to GitHub Packages
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies & run tests
+        run: |
+          pip install --only-binary=:all: -r requirements.txt
+          python -m unittest discover -s tests -v
+
+  prepare-release-tag:
+    name: Create Semantic Version Tag
+    needs: [test]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_bump != 'none' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version_tag: ${{ steps.bump.outputs.version_tag }}
+    steps:
+      - name: Checkout repository with full tag history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute and push next version tag
+        id: bump
+        env:
+          BUMP_TYPE: ${{ inputs.release_bump }}
+        run: |
+          git fetch --tags --force
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$LATEST_TAG" ]; then
+            MAJOR=0; MINOR=0; PATCH=0
+          else
+            VER="${LATEST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+          fi
+
+          case "$BUMP_TYPE" in
+            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH + 1)) ;;
+            *) echo "Unsupported bump type: $BUMP_TYPE"; exit 1 ;;
+          esac
+
+          NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "Creating and pushing tag ${NEW_TAG} (previous: ${LATEST_TAG:-none})"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEW_TAG" -m "Release $NEW_TAG"
+          git push origin "$NEW_TAG"
+          echo "version_tag=${NEW_TAG}" >> "$GITHUB_OUTPUT"
+
+  build-and-push:
+    name: Build & Push Multi-Arch GHCR Image
+    needs: [test, prepare-release-tag]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.prepare-release-tag.result == 'success' || needs.prepare-release-tag.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image_name: ${{ steps.image-info.outputs.image_name }}
+      release_tag: ${{ steps.image-info.outputs.release_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release-tag.outputs.version_tag || github.ref }}
+
+      - name: Resolve image name, release tag, and metadata tag rules
+        id: image-info
+        env:
+          DISPATCH_TAG: ${{ needs.prepare-release-tag.outputs.version_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          IMAGE_LOWER=$(echo "ghcr.io/${REPO}" | tr '[:upper:]' '[:lower:]')
+          echo "image_name=${IMAGE_LOWER}" >> "$GITHUB_OUTPUT"
+
+          RELEASE_TAG=""
+          if [ -n "$DISPATCH_TAG" ]; then
+            RELEASE_TAG="$DISPATCH_TAG"
+          elif [ "$REF_TYPE" = "tag" ] && [[ "$REF_NAME" == v* ]]; then
+            RELEASE_TAG="$REF_NAME"
+          fi
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "meta_tags<<EOF"
+            echo "type=raw,value=latest"
+            echo "type=sha,prefix=sha-"
+            if [ -n "$RELEASE_TAG" ]; then
+              echo "type=semver,pattern={{version}},value=${RELEASE_TAG}"
+              echo "type=semver,pattern={{major}}.{{minor}},value=${RELEASE_TAG}"
+              echo "type=raw,value=${RELEASE_TAG}"
+            else
+              echo "type=ref,event=branch"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
-        # This step is required to build images for different architectures
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
-        # This sets up the Docker builder instance
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to the GitHub Container Registry
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels) for Docker
+      - name: Extract Docker metadata (tags & OCI labels)
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            # Erstellt den 'latest' Tag bei jedem Push auf den main Branch
-            type=edge,branch=main
-            # Erstellt einen Tag mit dem Branch-Namen (z.B. 'main')
-            type=ref,event=branch
+          images: ${{ steps.image-info.outputs.image_name }}
+          tags: ${{ steps.image-info.outputs.meta_tags }}
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+      - name: Build and push multi-arch Docker image
+        id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64 # Build for both Intel/AMD and ARM
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: mode=max
+          sbom: true
+
+      - name: Generate SLSA build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.image-info.outputs.image_name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  create-github-release:
+    name: Publish GitHub Release
+    needs: [build-and-push]
+    if: ${{ needs.build-and-push.outputs.release_tag != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create or update GitHub Release with Docker image digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.build-and-push.outputs.release_tag }}
+          IMAGE: ${{ needs.build-and-push.outputs.image_name }}
+          DIGEST: ${{ needs.build-and-push.outputs.digest }}
+        run: |
+          NOTES=$(cat <<EOF
+          ### 🐳 Multi-Arch Docker Image (\`amd64\`, \`arm64\`, \`arm/v7\`)
+
+          \`\`\`bash
+          docker pull ${IMAGE}:${TAG}
+          # Or pin by immutable SHA-256 digest:
+          docker pull ${IMAGE}@${DIGEST}
+          \`\`\`
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating notes."
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" \
+              --title "Release ${TAG}" \
+              --generate-notes \
+              --notes "$NOTES"
+          fi

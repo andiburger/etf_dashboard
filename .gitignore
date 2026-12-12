@@ -25,18 +25,18 @@ wheels/
 *.egg
 
 # PyInstaller
-#  Usually these files are created by a CI server and aren't committed to VCS
 *.manifest
 *.spec
 
 # Environments
-.env
 venv/
+.venv/
 env/
 
-# Secrets - Do not commit these!
-secrets.txt
+# Secrets & local runtime state - Do not commit these!
 .env
+secrets.txt
+data/
 
 # IDE / Editor specific
 .idea/

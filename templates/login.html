@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parqet Login – Portfolio Dashboard</title>
+    <style>
+        :root {
+            --bg: #0b0f17;
+            --surface: #1c263d;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --primary: #009991;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1.5rem;
+        }
+        .card {
+            background: var(--surface);
+            padding: 2.75rem 2.5rem;
+            border-radius: 1.25rem;
+            text-align: center;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .logo-badge {
+            width: 3rem;
+            height: 3rem;
+            margin: 0 auto 1.25rem;
+            border-radius: 0.9rem;
+            background: rgba(0, 153, 145, 0.14);
+            border: 1px solid rgba(0, 153, 145, 0.35);
+            color: #2dd4bf;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.35rem;
+        }
+        h2 {
+            margin: 0 0 0.75rem;
+            font-weight: 600;
+            font-size: 1.65rem;
+        }
+        p {
+            color: var(--muted);
+            font-size: 0.95rem;
+            margin: 0 0 2rem;
+            line-height: 1.55;
+        }
+        .connect-with-parqet {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            background-color: var(--primary);
+            color: #ffffff;
+            text-decoration: none;
+            cursor: pointer;
+            font-weight: 600;
+            white-space: nowrap;
+            border-radius: 999px;
+            border: none;
+            padding: 0.85rem 1.85rem;
+            font-size: 1.02rem;
+            transition: transform 0.18s ease, filter 0.18s ease;
+            box-shadow: 0 4px 16px rgba(0, 153, 145, 0.38);
+        }
+        .connect-with-parqet:hover {
+            filter: brightness(1.12);
+            transform: translateY(-1px);
+        }
+        .connect-with-parqet__icon {
+            width: 1.5em;
+            height: 1.5em;
+            margin-block: -0.2em;
+            flex-shrink: 0;
+        }
+        .redirect-hint {
+            margin-top: 2rem;
+            padding-top: 1.15rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            font-size: 0.75rem;
+            color: #6b7280;
+            line-height: 1.45;
+            word-break: break-all;
+        }
+        .redirect-hint code {
+            color: #9ca3af;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.35rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="logo-badge">P</div>
+        <h2>Parqet Authentifizierung</h2>
+        <p>Verknüpfe dein Konto sicher über den offiziellen Parqet OAuth 2.0 PKCE-Flow, um deine Portfolios live zu analysieren.</p>
+        <a href="{{AUTH_URL}}" target="_self" class="connect-with-parqet">
+            <img src="https://developer.parqet.com/img/parqet-icon-trans.svg" alt="" aria-hidden="true" class="connect-with-parqet__icon" />
+            Connect with Parqet
+        </a>
+        <div class="redirect-hint">
+            Aktive Callback-URL für Parqet Developer Console:<br>
+            <code>{{REDIRECT_URI}}</code>
+        </div>
+    </div>
+</body>
+</html>
