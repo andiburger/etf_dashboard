@@ -32,6 +32,17 @@ logger = logging.getLogger("etf_dashboard")
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
+VERSION_FILE = BASE_DIR / "VERSION"
+
+
+def load_app_version(version_file: Path = VERSION_FILE) -> str:
+    """Reads the semantic release version from VERSION, falling back to 0.0.0-dev."""
+    if version_file.is_file():
+        return version_file.read_text(encoding="utf-8").strip() or "0.0.0-dev"
+    return "0.0.0-dev"
+
+
+__version__ = load_app_version()
 
 # Configuration
 CLIENT_ID = (os.getenv("PARQET_CLIENT_ID") or "").strip()
@@ -77,16 +88,21 @@ INTERVAL_MAP = {
     "max": "max",
 }
 
-if not CLIENT_ID:
-    logger.error(
-        "PARQET_CLIENT_ID fehlt in der .env-Datei oder ist leer. "
-        "Die Anwendung benötigt diese ID für den Parqet OAuth-Login."
-    )
-elif not UUID_PATTERN.match(CLIENT_ID):
-    logger.warning(
-        "PARQET_CLIENT_ID entspricht keinem Standard-UUID-Format. "
-        "Bitte überprüfen Sie Ihre .env-Datei."
-    )
+def validate_client_id_config(client_id: str) -> None:
+    """Logs clear startup diagnostics if PARQET_CLIENT_ID is missing or malformed."""
+    if not client_id:
+        logger.error(
+            "PARQET_CLIENT_ID fehlt in der .env-Datei oder ist leer. "
+            "Die Anwendung benötigt diese ID für den Parqet OAuth-Login."
+        )
+    elif not UUID_PATTERN.match(client_id):
+        logger.warning(
+            "PARQET_CLIENT_ID entspricht keinem Standard-UUID-Format. "
+            "Bitte überprüfen Sie Ihre .env-Datei."
+        )
+
+
+validate_client_id_config(CLIENT_ID)
 
 # Auth & OAuth PKCE State
 pending_oauth_states: dict[str, dict[str, str | float]] = {}
@@ -488,7 +504,7 @@ def cleanup_expired_states() -> None:
 
 
 async def health_check(request: Request) -> JSONResponse:
-    return JSONResponse({"status": "ok"})
+    return JSONResponse({"status": "ok", "version": __version__})
 
 
 async def login(request: Request) -> HTMLResponse:

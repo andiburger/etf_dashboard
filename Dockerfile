@@ -19,9 +19,9 @@ COPY requirements.txt ./
 RUN pip install --only-binary=:all: -r requirements.txt
 
 # Copy application source owned by root (read-only to appuser)
-COPY --chown=root:root app.py ./
+COPY --chown=root:root VERSION app.py ./
 COPY --chown=root:root templates ./templates
-RUN chmod 0644 /app/app.py /app/requirements.txt \
+RUN chmod 0644 /app/VERSION /app/app.py /app/requirements.txt \
     && chmod -R a-w,a+rX /app/templates
 
 USER 10001:10001

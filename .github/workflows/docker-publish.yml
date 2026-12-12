@@ -36,10 +36,12 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install dependencies & run tests
+      - name: Install dependencies, run PyUnit tests & enforce >99% coverage
         run: |
           pip install --only-binary=:all: -r requirements.txt
-          python -m unittest discover -s tests -v
+          pip install coverage
+          coverage run -m unittest discover -s tests -v
+          coverage report --fail-under=99 --show-missing --include="app.py"
 
   prepare-release-tag:
     name: Create Semantic Version Tag
@@ -64,24 +66,36 @@ jobs:
           git fetch --tags --force
           LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
           if [ -z "$LATEST_TAG" ]; then
-            MAJOR=0; MINOR=0; PATCH=0
+            if [ -f VERSION ]; then
+              VER=$(tr -d '[:space:]' < VERSION)
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+              NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+            else
+              NEW_TAG="v1.0.0"
+            fi
           else
             VER="${LATEST_TAG#v}"
             IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+            case "$BUMP_TYPE" in
+              major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+              patch) PATCH=$((PATCH + 1)) ;;
+              *) echo "Unsupported bump type: $BUMP_TYPE"; exit 1 ;;
+            esac
+            NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
           fi
 
-          case "$BUMP_TYPE" in
-            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
-            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
-            patch) PATCH=$((PATCH + 1)) ;;
-            *) echo "Unsupported bump type: $BUMP_TYPE"; exit 1 ;;
-          esac
-
-          NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
           echo "Creating and pushing tag ${NEW_TAG} (previous: ${LATEST_TAG:-none})"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          NEW_VER="${NEW_TAG#v}"
+          if [ ! -f VERSION ] || [ "$(tr -d '[:space:]' < VERSION)" != "$NEW_VER" ]; then
+            echo "$NEW_VER" > VERSION
+            git add VERSION
+            git commit -m "chore(release): bump VERSION to ${NEW_VER}"
+            git push origin HEAD:main
+          fi
           git tag -a "$NEW_TAG" -m "Release $NEW_TAG"
           git push origin "$NEW_TAG"
           echo "version_tag=${NEW_TAG}" >> "$GITHUB_OUTPUT"
@@ -174,6 +188,7 @@ jobs:
           sbom: true
 
       - name: Generate SLSA build provenance attestation
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-name: ${{ steps.image-info.outputs.image_name }}

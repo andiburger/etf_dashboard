@@ -1,6 +1,11 @@
 # Parqet Portfolio Dashboard
 
-A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 PKCE flow (`portfolio:read` scope) for a secure and private connection.
+[![CI & Security Audit](https://github.com/andiburger/etf_dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/andiburger/etf_dashboard/actions/workflows/ci.yml)
+[![Build Docker Image & Publish Release](https://github.com/andiburger/etf_dashboard/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/andiburger/etf_dashboard/actions/workflows/docker-publish.yml)
+[![Latest Release](https://img.shields.io/github/v/release/andiburger/etf_dashboard?display_name=tag)](https://github.com/andiburger/etf_dashboard/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](./LICENSE)
+
+A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing Parqet portfolios. The application uses the official Parqet Connect API via the OAuth 2.0 PKCE flow (`portfolio:read` read-only scope) for a secure and private connection.
 
 ![Dashboard Screenshot](./screenshot.png)
 
@@ -9,8 +14,8 @@ A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing 
 - **Secure Authentication & Session Isolation:** Official Parqet OAuth 2.0 PKCE flow (RFC 7636) with browser-bound CSRF state verification and `HttpOnly` session cookies (only SHA-256 session hashes are stored on disk).
 - **Persistent Sessions:** OAuth tokens are stored in an isolated `0700` Docker volume (`0600` file permissions) so container or Raspberry Pi restarts keep your authorized browser signed in.
 - **Automatic LAN / Raspberry Pi Redirect Detection:** Automatically derives and validates the OAuth callback URL (`http://<your-host>:4444/callback`) from the incoming request when `REDIRECT_URI` is not explicitly set.
-- **Multi-Architecture Docker Images & Automated Releases:** Pure-Python ASGI stack built automatically for `linux/amd64`, `linux/arm64` (Raspberry Pi 4/5 64-bit, Apple Silicon), and `linux/arm/v7` (32-bit Raspberry Pi OS) with SBOM & SLSA provenance attestations.
-- **Hardened Security Posture:** Per-request CSP nonces (no `'unsafe-inline'` scripts), read-only container root filesystem, dropped Linux capabilities (`cap_drop: ALL`), Bandit SAST, `pip-audit`, and automated Dependabot updates.
+- **Multi-Architecture Docker Images & Automated Releases:** Pure-Python ASGI stack built automatically for `linux/amd64`, `linux/arm64` (Raspberry Pi 4/5 64-bit, Apple Silicon), and `linux/arm/v7` (32-bit Raspberry Pi OS) with SBOM & SLSA build provenance attestations.
+- **Hardened Security & >99% Test Coverage:** Per-request CSP nonces (no `'unsafe-inline'` scripts), read-only container root filesystem, dropped Linux capabilities (`cap_drop: ALL`), Bandit SAST, `pip-audit`, automated Dependabot PRs, and >99% PyUnit code coverage enforced in CI.
 - **Portfolio Overview & Detail Analytics:**
   - **KPI Cards:** Total value (with securities vs. cash split), unrealized gains, YTD dividends, and YTD return (XIRR, TTWROR, realized/unrealized gains, dividends, interest, fees, taxes).
   - **Interactive Performance History:** Historical portfolio chart across `Today`, `7D`, `1M`, `1Y`, `YTD`, and `Max`.
@@ -63,38 +68,71 @@ A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing 
    ```
 
 3. **Start the container:**
-   - Pull the pre-built multi-arch image from GHCR:
-     ```bash
-     docker compose pull
-     docker compose up -d
-     ```
-   - Or build locally right away (e.g., directly on your Raspberry Pi):
-     ```bash
-     docker compose up -d --build
-     ```
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+   *(To build locally instead of pulling from GHCR, run `docker compose up -d --build`.)*
 
-### 4. Manual Installation & Running Tests (Development)
+### 4. Automatic Docker Image Updates (Raspberry Pi / Home Server)
+
+When both the GitHub repository and the GHCR package (`ghcr.io/andiburger/etf_dashboard`) are set to **Public**, your Raspberry Pi can pull new releases automatically without `docker login`:
+
+> **Important one-time GHCR visibility step:** Making a GitHub repository public does not automatically change an existing GHCR package's visibility. On GitHub, open **Packages → `etf_dashboard` → Package settings → Danger Zone → Change visibility → Public**.
+
+- **Option A — Simple Cron Job with Docker Compose (recommended, zero extra containers):**
+  ```bash
+  # Example: check for updated images daily at 04:00 and recreate only if changed
+  0 4 * * * cd /path/to/etf_dashboard && docker compose pull -q && docker compose up -d --remove-orphans
+  ```
+- **Option B — Watchtower (targeted exclusively to this container via label):**
+  Add label `com.centurylinklabs.watchtower.enable=true` to the `app` service and run Watchtower with `--label-enable --cleanup`.
+
+### 5. Manual Installation & Running Tests (Development)
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install coverage
 
-# Run automated unit & security tests
-python -m unittest discover -s tests -v
+# Run PyUnit test suite with >99% coverage verification
+coverage run -m unittest discover -s tests -v
+coverage report --fail-under=99 --show-missing --include="app.py"
 
 # Start development server
 uvicorn app:app --host 0.0.0.0 --port 4444 --reload
 ```
 
-## 📦 CI/CD, Releases & Security
+## 🏷️ Releases, Versioning & CI/CD
 
-- **CI & Security Audit (`.github/workflows/ci.yml`):** Runs unit/security tests, `bandit` static analysis, `pip-audit` vulnerability checks, and a hardened read-only Docker container smoke test on every push and pull request.
-- **Automated Docker Builds & GitHub Releases (`.github/workflows/docker-publish.yml`):**
-  - Every push to `main` publishes `ghcr.io/<owner>/etf_dashboard:latest` and `:main`.
-  - Pushing a semantic version tag (e.g., `git tag v1.0.0 && git push origin v1.0.0`) — or running the **Build Docker Image & Publish Release** workflow manually via GitHub Actions with `patch` / `minor` / `major` — automatically publishes versioned multi-arch images (`:v1.0.0`, `:1.0.0`, `:1.0`, `:latest`) with SLSA provenance & SBOM attestations and creates a **GitHub Release** with auto-generated release notes.
+This project follows [Semantic Versioning](https://semver.org/) tracked in [`VERSION`](./VERSION) and [`CHANGELOG.md`](./CHANGELOG.md), and exposes the running release version at `GET /health` (`{"status": "ok", "version": "1.0.0"}`).
+
+### Published Docker Image Tags
+| Tag | Description |
+| --- | --- |
+| `ghcr.io/andiburger/etf_dashboard:latest` | Latest stable build from `main` or latest `v*.*.*` release |
+| `ghcr.io/andiburger/etf_dashboard:1.0.0` / `:v1.0.0` | Immutable semantic version release |
+| `ghcr.io/andiburger/etf_dashboard:1.0` | Rolling patch track for minor release `1.0.x` |
+| `ghcr.io/andiburger/etf_dashboard:sha-<commit>` | Exact commit-pinned image |
+
+### Creating a New Release
+You can publish a new versioned Docker image + GitHub Release in two ways:
+1. **Via GitHub UI (1-Click):** Go to **Actions → Build Docker Image & Publish Release → Run workflow**, select `patch`, `minor`, or `major`, and click **Run workflow**. The workflow automatically runs the >99% coverage test suite, updates `VERSION`, creates & pushes the `vX.Y.Z` tag, publishes multi-arch GHCR images with SBOM & SLSA attestations, and publishes the **GitHub Release**.
+2. **Via Git CLI:**
+   ```bash
+   echo "1.0.1" > VERSION
+   git add VERSION CHANGELOG.md
+   git commit -m "chore(release): v1.0.1"
+   git tag -a v1.0.1 -m "Release v1.0.1"
+   git push origin main --tags
+   ```
+
+## 🔒 Security & Dependabot
+
+- **CI & Security Audit (`.github/workflows/ci.yml`):** Enforces >99% PyUnit code coverage, `bandit` static security analysis, `pip-audit` CVE checks, and a hardened read-only Docker container smoke test on every push and pull request.
 - **Dependabot (`.github/dependabot.yml`):** Automatically opens weekly update PRs for Python packages (`pip`), Docker base images (`docker`), and workflow actions (`github-actions`).
-- See [SECURITY.md](./SECURITY.md) for full security details and vulnerability reporting.
+- See [`SECURITY.md`](./SECURITY.md) for architecture details and private vulnerability reporting.
 
 ---
 

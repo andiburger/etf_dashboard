@@ -30,6 +30,7 @@ tests/
 
 # Documentation & compose files not needed inside image
 README.md
+CHANGELOG.md
 SECURITY.md
 LICENSE
 screenshot.png

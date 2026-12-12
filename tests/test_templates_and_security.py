@@ -76,6 +76,12 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
             self.assertIsNotNone(re.search(r"^secrets\.txt$", content, flags=re.M))
             self.assertIsNotNone(re.search(r"^data/$", content, flags=re.M))
 
+    def test_release_version_and_changelog_consistency(self) -> None:
+        version = (ROOT_DIR / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(version, r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        changelog = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn(f"## [{version}]", changelog)
+
 
 if __name__ == "__main__":
     unittest.main()
