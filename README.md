@@ -24,7 +24,7 @@ A sleek, self-hosted, security-hardened dashboard for visualizing and analyzing 
 
 ## 🛠️ Tech Stack
 
-- **Backend:** Python 3.12 with **Starlette** (pure-Python ASGI) & **Uvicorn**
+- **Backend:** Python 3.13 with **Starlette** (pure-Python ASGI) & **Uvicorn**
 - **HTTP Client:** Async **`httpx`** with connection pooling and timeouts
 - **Frontend:** Vanilla JavaScript, HTML5, **Tailwind CSS**, **Chart.js 4**
 - **Configuration:** `python-dotenv`

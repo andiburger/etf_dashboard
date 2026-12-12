@@ -30,10 +30,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.13
         uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: "pip"
 
       - name: Install dependencies, run PyUnit tests & enforce >99% coverage
@@ -198,7 +198,7 @@ jobs:
   create-github-release:
     name: Publish GitHub Release
     needs: [build-and-push]
-    if: ${{ needs.build-and-push.outputs.release_tag != '' }}
+    if: ${{ !cancelled() && needs.build-and-push.result == 'success' && needs.build-and-push.outputs.release_tag != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
