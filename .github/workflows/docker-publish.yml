@@ -41,7 +41,7 @@ jobs:
           pip install --only-binary=:all: -r requirements.txt
           pip install coverage
           coverage run -m unittest discover -s tests -v
-          coverage report --fail-under=99 --show-missing --include="app.py"
+          coverage report --fail-under=99 --show-missing --include="app.py,auth_crypto.py,db.py"
 
   prepare-release-tag:
     name: Create Semantic Version Tag

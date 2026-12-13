@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Create an unprivileged non-login user and an isolated 0700 data directory for tokens
+# Create an unprivileged non-login user and an isolated 0700 data directory for SQLite & keys
 RUN groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin appuser \
     && mkdir -p /app/data \
@@ -18,10 +18,10 @@ RUN groupadd --gid 10001 appuser \
 COPY requirements.txt ./
 RUN pip install --only-binary=:all: -r requirements.txt
 
-# Copy application source owned by root (read-only to appuser)
-COPY --chown=root:root VERSION app.py ./
+# Copy application source owned by root (immutable at runtime to appuser)
+COPY --chown=root:root VERSION app.py auth_crypto.py db.py ./
 COPY --chown=root:root templates ./templates
-RUN chmod 0644 /app/VERSION /app/app.py /app/requirements.txt \
+RUN chmod 0644 /app/VERSION /app/app.py /app/auth_crypto.py /app/db.py /app/requirements.txt \
     && chmod -R a-w,a+rX /app/templates
 
 USER 10001:10001

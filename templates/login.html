@@ -3,16 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Parqet Login – Portfolio Dashboard</title>
+    <title>Anmelden – Parqet Portfolio Dashboard</title>
     <style>
         :root {
             --bg: #0b0f17;
-            --surface: #1c263d;
+            --surface: #141b2d;
+            --card: #1c263d;
             --text: #f3f4f6;
             --muted: #9ca3af;
             --primary: #009991;
+            --primary-hover: #00b3a8;
+            --danger: #ef4444;
+            --border: rgba(255, 255, 255, 0.09);
         }
-        * { box-sizing: border-box; }
+        *, *::before, *::after { box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg);
@@ -25,19 +29,18 @@
             padding: 1.5rem;
         }
         .card {
-            background: var(--surface);
-            padding: 2.75rem 2.5rem;
+            background: var(--card);
+            padding: 2.5rem 2.25rem;
             border-radius: 1.25rem;
-            text-align: center;
             max-width: 440px;
             width: 100%;
-            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+            border: 1px solid var(--border);
         }
         .logo-badge {
             width: 3rem;
             height: 3rem;
-            margin: 0 auto 1.25rem;
+            margin: 0 auto 1rem;
             border-radius: 0.9rem;
             background: rgba(0, 153, 145, 0.14);
             border: 1px solid rgba(0, 153, 145, 0.35);
@@ -48,75 +51,394 @@
             font-weight: 700;
             font-size: 1.35rem;
         }
-        h2 {
-            margin: 0 0 0.75rem;
+        h1 {
+            margin: 0 0 0.4rem;
+            text-align: center;
             font-weight: 600;
-            font-size: 1.65rem;
+            font-size: 1.5rem;
         }
-        p {
+        .subtitle {
             color: var(--muted);
-            font-size: 0.95rem;
-            margin: 0 0 2rem;
-            line-height: 1.55;
+            font-size: 0.9rem;
+            text-align: center;
+            margin: 0 0 1.6rem;
+            line-height: 1.5;
         }
-        .connect-with-parqet {
+        .tabs {
+            display: flex;
+            gap: 0.35rem;
+            background: rgba(11, 15, 23, 0.55);
+            padding: 0.3rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1.4rem;
+            border: 1px solid var(--border);
+        }
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            padding: 0.55rem 0.75rem;
+            border-radius: 0.55rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: #fff;
+        }
+        .field {
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #d1d5db;
+            margin-bottom: 0.35rem;
+        }
+        input {
+            width: 100%;
+            padding: 0.72rem 0.9rem;
+            border-radius: 0.7rem;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(11, 15, 23, 0.65);
+            color: var(--text);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.15s ease;
+        }
+        input:focus {
+            border-color: #2dd4bf;
+        }
+        .btn-primary {
+            width: 100%;
+            padding: 0.8rem 1.2rem;
+            border-radius: 0.75rem;
+            border: none;
+            background: var(--primary);
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: filter 0.15s ease, transform 0.15s ease;
+            margin-top: 0.35rem;
+        }
+        .btn-primary:hover { filter: brightness(1.1); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 1.35rem 0;
+            color: #6b7280;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .divider::before, .divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .alt-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+        }
+        .btn-secondary {
+            width: 100%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.75rem;
-            background-color: var(--primary);
-            color: #ffffff;
+            gap: 0.6rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(20, 27, 45, 0.85);
+            color: var(--text);
             text-decoration: none;
-            cursor: pointer;
             font-weight: 600;
-            white-space: nowrap;
-            border-radius: 999px;
-            border: none;
-            padding: 0.85rem 1.85rem;
-            font-size: 1.02rem;
-            transition: transform 0.18s ease, filter 0.18s ease;
-            box-shadow: 0 4px 16px rgba(0, 153, 145, 0.38);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
         }
-        .connect-with-parqet:hover {
-            filter: brightness(1.12);
-            transform: translateY(-1px);
+        .btn-secondary:hover {
+            background: rgba(31, 41, 68, 0.95);
+            border-color: rgba(45, 212, 191, 0.4);
         }
-        .connect-with-parqet__icon {
-            width: 1.5em;
-            height: 1.5em;
-            margin-block: -0.2em;
-            flex-shrink: 0;
+        .alert {
+            padding: 0.75rem 0.9rem;
+            border-radius: 0.7rem;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            display: none;
+            line-height: 1.45;
         }
-        .redirect-hint {
-            margin-top: 2rem;
-            padding-top: 1.15rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.07);
+        .alert-error {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+        }
+        .hint-note {
+            margin-top: 0.85rem;
             font-size: 0.75rem;
             color: #6b7280;
+            text-align: center;
             line-height: 1.45;
-            word-break: break-all;
-        }
-        .redirect-hint code {
-            color: #9ca3af;
-            background: rgba(0, 0, 0, 0.25);
-            padding: 0.15rem 0.4rem;
-            border-radius: 0.35rem;
         }
     </style>
 </head>
 <body>
     <div class="card">
         <div class="logo-badge">P</div>
-        <h2>Parqet Authentifizierung</h2>
-        <p>Verknüpfe dein Konto sicher über den offiziellen Parqet OAuth 2.0 PKCE-Flow, um deine Portfolios live zu analysieren.</p>
-        <a href="{{AUTH_URL}}" target="_self" class="connect-with-parqet">
-            <img src="https://developer.parqet.com/img/parqet-icon-trans.svg" alt="" aria-hidden="true" class="connect-with-parqet__icon" />
-            Connect with Parqet
-        </a>
-        <div class="redirect-hint">
-            Aktive Callback-URL für Parqet Developer Console:<br>
-            <code>{{REDIRECT_URI}}</code>
+        <h1 id="auth-heading">Parqet Dashboard</h1>
+        <p id="auth-subtitle" class="subtitle">Melde dich mit deinem Benutzerkonto, Passkey / Touch ID oder SSO an.</p>
+
+        <div id="mode-tabs" class="tabs" style="display: none;">
+            <button type="button" id="tab-login" class="tab-btn active">Anmelden</button>
+            <button type="button" id="tab-register" class="tab-btn">Registrieren</button>
+        </div>
+
+        <div id="alert-box" class="alert alert-error"></div>
+
+        <form id="auth-form">
+            <div class="field">
+                <label for="username">Benutzername</label>
+                <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username webauthn" placeholder="z. B. andreas" />
+            </div>
+
+            <div id="email-field" class="field" style="display: none;">
+                <label for="email">E-Mail (optional, für OIDC SSO-Zuordnung)</label>
+                <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" />
+            </div>
+
+            <div class="field">
+                <label for="password">Passwort</label>
+                <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" />
+            </div>
+
+            <button type="submit" id="submit-btn" class="btn-primary">Anmelden</button>
+        </form>
+
+        <div id="alt-auth-section">
+            <div class="divider">Oder</div>
+            <div class="alt-actions">
+                <button type="button" id="passkey-login-btn" class="btn-secondary">
+                    🔑 Mit Passkey / Touch ID anmelden
+                </button>
+                <a id="oidc-login-btn" href="/auth/oidc/login" class="btn-secondary" style="display: none;">
+                    🔐 <span id="oidc-btn-label">Single Sign-On (OIDC)</span>
+                </a>
+            </div>
+            <div id="passkey-context-hint" class="hint-note" style="display: none;">
+                Hinweis: Passkeys / Touch ID erfordern im Browser <code>https://</code> oder <code>http://localhost</code>.
+            </div>
         </div>
     </div>
+
+    <script nonce="{{CSP_NONCE}}">
+        let authMode = 'login'; // 'login' | 'register' | 'setup'
+
+        function b64urlToBytes(base64url) {
+            const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
+            const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const raw = atob(base64);
+            const out = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+            return out;
+        }
+
+        function bytesToB64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('alert-box');
+            box.textContent = msg;
+            box.style.display = 'block';
+        }
+
+        function clearError() {
+            const box = document.getElementById('alert-box');
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+
+        function applyMode(mode) {
+            authMode = mode;
+            clearError();
+            const heading = document.getElementById('auth-heading');
+            const subtitle = document.getElementById('auth-subtitle');
+            const emailField = document.getElementById('email-field');
+            const submitBtn = document.getElementById('submit-btn');
+            const pwInput = document.getElementById('password');
+            const altSection = document.getElementById('alt-auth-section');
+            const tabLogin = document.getElementById('tab-login');
+            const tabRegister = document.getElementById('tab-register');
+
+            if (mode === 'setup') {
+                heading.textContent = 'Ersteinrichtung';
+                subtitle.textContent = 'Erstelle das erste Benutzerkonto (Administrator). Danach wird die offene Registrierung automatisch deaktiviert.';
+                emailField.style.display = 'block';
+                pwInput.setAttribute('autocomplete', 'new-password');
+                submitBtn.textContent = 'Admin-Konto erstellen';
+                altSection.style.display = 'none';
+            } else if (mode === 'register') {
+                heading.textContent = 'Konto erstellen';
+                subtitle.textContent = 'Registriere ein neues Benutzerkonto für das Dashboard.';
+                emailField.style.display = 'block';
+                pwInput.setAttribute('autocomplete', 'new-password');
+                submitBtn.textContent = 'Registrieren';
+                altSection.style.display = 'none';
+                tabLogin.classList.remove('active');
+                tabRegister.classList.add('active');
+            } else {
+                heading.textContent = 'Parqet Dashboard';
+                subtitle.textContent = 'Melde dich mit deinem Konto, Passkey / Touch ID oder SSO an.';
+                emailField.style.display = 'none';
+                pwInput.setAttribute('autocomplete', 'current-password');
+                submitBtn.textContent = 'Anmelden';
+                altSection.style.display = 'block';
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+            }
+        }
+
+        async function initAuthConfig() {
+            if (!window.isSecureContext || !window.PublicKeyCredential) {
+                document.getElementById('passkey-context-hint').style.display = 'block';
+            }
+            try {
+                const res = await fetch('/api/auth/public-config');
+                if (!res.ok) return;
+                const cfg = await res.json();
+
+                if (cfg.oidc_enabled) {
+                    const oidcBtn = document.getElementById('oidc-login-btn');
+                    document.getElementById('oidc-btn-label').textContent = `Mit ${cfg.oidc_provider_name || 'SSO (OIDC)'} anmelden`;
+                    oidcBtn.style.display = 'inline-flex';
+                }
+
+                if (cfg.needs_setup) {
+                    document.getElementById('mode-tabs').style.display = 'none';
+                    applyMode('setup');
+                } else {
+                    if (cfg.allow_registration) {
+                        document.getElementById('mode-tabs').style.display = 'flex';
+                    }
+                    applyMode('login');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        document.getElementById('tab-login').addEventListener('click', () => applyMode('login'));
+        document.getElementById('tab-register').addEventListener('click', () => applyMode('register'));
+
+        document.getElementById('auth-form').addEventListener('submit', async (evt) => {
+            evt.preventDefault();
+            clearError();
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const email = document.getElementById('email').value.trim();
+
+            const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+            const payload = authMode === 'login'
+                ? { username, password }
+                : { username, password, email };
+
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(body.detail || `Fehler (${res.status})`);
+                }
+                window.location.href = '/';
+            } catch (err) {
+                showError(err.message);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('passkey-login-btn').addEventListener('click', async () => {
+            clearError();
+            if (!window.isSecureContext || !window.PublicKeyCredential) {
+                showError('Passkeys / Touch ID werden vom Browser nur über HTTPS oder http://localhost unterstützt.');
+                return;
+            }
+
+            const btn = document.getElementById('passkey-login-btn');
+            btn.disabled = true;
+            try {
+                const username = document.getElementById('username').value.trim();
+                const optRes = await fetch('/api/auth/passkeys/login/options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username }),
+                });
+                const optData = await optRes.json();
+                if (!optRes.ok) throw new Error(optData.detail || 'Fehler beim Starten der Passkey-Anmeldung.');
+
+                const publicKey = optData.publicKey;
+                publicKey.challenge = b64urlToBytes(publicKey.challenge);
+                if (Array.isArray(publicKey.allowCredentials)) {
+                    publicKey.allowCredentials = publicKey.allowCredentials.map(c => ({
+                        ...c,
+                        id: b64urlToBytes(c.id),
+                    }));
+                }
+
+                const assertion = await navigator.credentials.get({ publicKey });
+                if (!assertion) throw new Error('Keine Passkey-Antwort erhalten.');
+
+                const verifyRes = await fetch('/api/auth/passkeys/login/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        challenge_id: optData.challenge_id,
+                        credential: {
+                            id: assertion.id,
+                            rawId: bytesToB64url(assertion.rawId),
+                            type: assertion.type,
+                            response: {
+                                authenticatorData: bytesToB64url(assertion.response.authenticatorData),
+                                clientDataJSON: bytesToB64url(assertion.response.clientDataJSON),
+                                signature: bytesToB64url(assertion.response.signature),
+                                userHandle: assertion.response.userHandle ? bytesToB64url(assertion.response.userHandle) : null,
+                            },
+                        },
+                    }),
+                });
+                const verifyData = await verifyRes.json().catch(() => ({}));
+                if (!verifyRes.ok) throw new Error(verifyData.detail || 'Passkey-Anmeldung fehlgeschlagen.');
+
+                window.location.href = '/';
+            } catch (err) {
+                if (err.name !== 'NotAllowedError') {
+                    showError(err.message || 'Passkey-Anmeldung abgebrochen.');
+                }
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        initAuthConfig();
+    </script>
 </body>
 </html>

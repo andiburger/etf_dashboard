@@ -92,8 +92,9 @@ def _install_starlette_shim() -> None:
             return [(k.encode("latin1"), v.encode("latin1")) for k, v in self._items]
 
     class Request:
-        def __init__(self, scope: dict) -> None:
+        def __init__(self, scope: dict, receive=None) -> None:
             self.scope = scope
+            self._receive = receive
             self.app = scope.get("app")
             self.method = scope.get("method", "GET")
             self.headers = _CIMultiHeaders(scope.get("headers", []))
@@ -116,6 +117,21 @@ def _install_starlette_shim() -> None:
                 jar.load(cookie_hdr)
                 for k, morsel in jar.items():
                     self.cookies[k] = morsel.value
+
+        async def body(self) -> bytes:
+            if not self._receive:
+                return b""
+            chunks: list[bytes] = []
+            while True:
+                msg = await self._receive()
+                chunks.append(msg.get("body", b""))
+                if not msg.get("more_body", False):
+                    break
+            return b"".join(chunks)
+
+        async def json(self):
+            raw = await self.body()
+            return _json.loads(raw.decode("utf-8"))
 
     class Response:
         media_type = "text/plain"
@@ -233,7 +249,7 @@ def _install_starlette_shim() -> None:
             self._stack = None
 
         async def _router_app(self, scope: dict, receive, send) -> None:
-            req = Request(scope)
+            req = Request(scope, receive)
             try:
                 allowed_methods: list[str] = []
                 matched_route: Route | None = None
@@ -243,7 +259,7 @@ def _install_starlette_shim() -> None:
                         if req.method.upper() in route.methods:
                             matched_route = route
                             scope["path_params"] = params
-                            req = Request(scope)
+                            req = Request(scope, receive)
                             break
                         allowed_methods.extend(route.methods)
 
@@ -403,6 +419,17 @@ def _install_httpx_shim() -> None:
                 cookie_str = "; ".join(f"{k}={v}" for k, v in self.cookies.items())
                 raw_headers.append((b"cookie", cookie_str.encode("latin1")))
 
+            req_body = b""
+            if json is not None:
+                req_body = _json.dumps(json).encode("utf-8")
+                raw_headers.append((b"content-type", b"application/json"))
+            elif isinstance(data, (bytes, bytearray)):
+                req_body = bytes(data)
+            elif isinstance(data, str):
+                req_body = data.encode("utf-8")
+            elif isinstance(data, dict):
+                req_body = urlencode(data).encode("utf-8")
+
             scope = {
                 "type": "http",
                 "asgi": {"version": "3.0"},
@@ -415,8 +442,13 @@ def _install_httpx_shim() -> None:
             }
 
             sent_messages: list[dict] = []
+            body_consumed = False
 
             async def receive():
+                nonlocal body_consumed
+                if not body_consumed:
+                    body_consumed = True
+                    return {"type": "http.request", "body": req_body, "more_body": False}
                 return {"type": "http.request", "body": b"", "more_body": False}
 
             async def send(msg: dict):
@@ -461,6 +493,12 @@ def _install_httpx_shim() -> None:
 
         async def post(self, url: str, **kwargs) -> Response:
             return await self.request("POST", url, **kwargs)
+
+        async def put(self, url: str, **kwargs) -> Response:
+            return await self.request("PUT", url, **kwargs)
+
+        async def delete(self, url: str, **kwargs) -> Response:
+            return await self.request("DELETE", url, **kwargs)
 
     httpx_mod.HTTPError = HTTPError
     httpx_mod.Timeout = Timeout

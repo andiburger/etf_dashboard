@@ -54,10 +54,18 @@
             cursor: pointer;
             text-decoration: none;
         }
-        .dashboard-container {
-            max-width: 80rem;
-            margin: 0 auto;
+        input[type="text"], input[type="password"], input[type="email"], input[type="url"] {
+            width: 100%;
+            padding: 0.6rem 0.8rem;
+            border-radius: 0.6rem;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(11, 15, 23, 0.7);
+            color: var(--text);
+            font-size: 0.875rem;
+            outline: none;
         }
+        input:focus { border-color: #2dd4bf; }
+        .dashboard-container { max-width: 80rem; margin: 0 auto; }
         .glass-card {
             background: var(--surface-card);
             border: 1px solid rgba(255, 255, 255, 0.07);
@@ -113,6 +121,11 @@
             white-space: nowrap;
             z-index: 20;
         }
+        .settings-tab.active {
+            background: #009991;
+            color: #ffffff;
+            border-color: transparent;
+        }
         table tr { transition: background 0.15s ease; }
         table tr:hover { background: rgba(255, 255, 255, 0.03); }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -132,8 +145,12 @@
                     <p class="text-sm text-gray-400">Echtzeit-Analyse, Bestände &amp; Vermögensverteilung</p>
                 </div>
             </div>
-            <div id="header-actions" class="flex items-center gap-3">
-                <button id="refresh-btn" type="button" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition flex items-center gap-2 border border-gray-700">
+            <div id="header-actions" class="flex flex-wrap items-center gap-2.5">
+                <span id="user-badge" class="px-3 py-1.5 bg-gray-800/60 border border-gray-700/80 rounded-xl text-xs text-gray-300 font-medium"></span>
+                <button id="open-settings-btn" type="button" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition flex items-center gap-1.5 border border-gray-700">
+                    ⚙️ Einstellungen
+                </button>
+                <button id="refresh-btn" type="button" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-xl text-sm font-medium transition flex items-center gap-1.5 border border-gray-700">
                     🔄 Aktualisieren
                 </button>
                 <form method="POST" action="/logout" class="inline m-0">
@@ -143,6 +160,23 @@
                 </form>
             </div>
         </header>
+
+        <!-- Parqet Setup / Onboarding Banner (shown when Parqet is not yet connected) -->
+        <div id="parqet-connect-card" style="display: none;" class="glass-card p-8 max-w-xl mx-auto my-12 text-center space-y-5">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 text-2xl font-bold">P</div>
+            <h2 class="text-xl font-semibold text-gray-100">Mit Parqet API verbinden</h2>
+            <p id="parqet-connect-desc" class="text-sm text-gray-400 leading-relaxed">
+                Hinterlege deine Parqet Client ID in den Benutzereinstellungen und verknüpfe dein Parqet-Konto über OAuth 2.0 PKCE.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button type="button" id="onboarding-settings-btn" class="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-100 rounded-xl text-sm font-semibold border border-gray-700 transition">
+                    ⚙️ API-Zugangsdaten konfigurieren
+                </button>
+                <a id="onboarding-parqet-link" href="/parqet/connect" class="action-btn px-5 py-2.5 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-sm font-semibold border-0 transition inline-flex items-center gap-2" style="background-color:#009991;">
+                    Connect with Parqet →
+                </a>
+            </div>
+        </div>
 
         <!-- Loading & Error State -->
         <div id="loading" class="flex flex-col items-center justify-center py-24 text-center">
@@ -262,7 +296,182 @@
         </div>
     </div>
 
+    <!-- User & Admin Settings Modal -->
+    <div id="settings-modal" style="display: none;" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="glass-card w-full max-w-3xl max-h-[92vh] flex flex-col">
+            <div class="flex justify-between items-center p-5 border-b border-gray-800">
+                <h2 class="text-lg font-semibold">⚙️ Benutzereinstellungen</h2>
+                <button type="button" id="close-settings-btn" class="text-gray-400 hover:text-gray-200 transition text-2xl leading-none bg-transparent border-0 px-2 py-1">&times;</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex flex-wrap gap-2 px-6 pt-4 border-b border-gray-800/80 pb-3">
+                <button type="button" data-tab="tab-parqet" class="settings-tab active text-xs font-semibold px-3.5 py-1.5 rounded-lg">Parqet API</button>
+                <button type="button" data-tab="tab-passkeys" class="settings-tab text-xs font-semibold px-3.5 py-1.5 rounded-lg">Passkeys &amp; Touch ID</button>
+                <button type="button" data-tab="tab-sso" class="settings-tab text-xs font-semibold px-3.5 py-1.5 rounded-lg">SSO (OIDC) &amp; Passwort</button>
+                <button type="button" id="admin-tab-trigger" data-tab="tab-admin" style="display: none;" class="settings-tab text-xs font-semibold px-3.5 py-1.5 rounded-lg">Administration</button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-6 text-sm">
+                <div id="settings-feedback" style="display: none;" class="p-3 rounded-xl text-xs font-medium"></div>
+
+                <!-- Tab 1: Parqet API Credentials -->
+                <div id="tab-parqet" class="settings-pane space-y-4">
+                    <div class="flex items-center justify-between p-3.5 rounded-xl bg-gray-900/60 border border-gray-800">
+                        <div>
+                            <div class="font-semibold text-gray-200">Parqet OAuth-Status</div>
+                            <div id="parqet-status-label" class="text-xs text-gray-400 mt-0.5">Wird geprüft...</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <a href="/parqet/connect" class="action-btn text-xs font-semibold px-3 py-1.5 rounded-lg text-white border-0" style="background-color:#009991;">Mit Parqet verbinden</a>
+                            <button type="button" id="disconnect-parqet-btn" style="display:none;" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/15 text-red-300 border border-red-500/30">Trennen</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Parqet Client ID (UUID aus der Parqet Developer Console)</label>
+                        <input type="text" id="set-parqet-client-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                        <p id="env-fallback-hint" class="text-xs text-gray-500 mt-1"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 mb-1">Optionale eigene Redirect URI (leer lassen für automatische Erkennung)</label>
+                        <input type="url" id="set-parqet-redirect-uri" placeholder="http://192.168.178.50:4444/callback" />
+                        <p class="text-xs text-gray-500 mt-1">Aktive Callback-URL für Parqet Developer Console: <code id="detected-parqet-cb" class="text-teal-400"></code></p>
+                    </div>
+
+                    <button type="button" id="save-parqet-settings-btn" class="px-4 py-2 rounded-xl text-white font-semibold text-xs border-0" style="background-color:#009991;">Parqet API-Einstellungen speichern</button>
+                </div>
+
+                <!-- Tab 2: Passkeys & Touch ID -->
+                <div id="tab-passkeys" class="settings-pane space-y-5" style="display: none;">
+                    <label class="flex items-center justify-between p-3.5 rounded-xl bg-gray-900/60 border border-gray-800 cursor-pointer">
+                        <div>
+                            <div class="font-semibold text-gray-200">Passkey / Touch ID Login erlauben</div>
+                            <div class="text-xs text-gray-400">Ermöglicht schnelles, passwortloses Anmelden per Touch ID, Face ID oder Sicherheitsschlüssel.</div>
+                        </div>
+                        <input type="checkbox" id="set-passkey-enabled" class="w-4 h-4 accent-teal-500" />
+                    </label>
+
+                    <div id="passkey-https-warning" style="display: none;" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                        WebAuthn / Touch ID erfordert im Browser einen sicheren Kontext (<code>https://</code> oder <code>http://localhost</code>).
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-gray-900/40 border border-gray-800 space-y-3">
+                        <div class="font-semibold text-gray-200 text-xs uppercase tracking-wider">Neuen Passkey / Touch ID hinzufügen</div>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="text" id="new-passkey-name" placeholder="Bezeichnung (z. B. MacBook Touch ID, iPhone)" />
+                            <button type="button" id="register-passkey-btn" class="px-4 py-2 rounded-xl text-white font-semibold text-xs whitespace-nowrap border-0" style="background-color:#009991;">+ Passkey registrieren</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="font-semibold text-gray-300 text-xs uppercase tracking-wider mb-2">Registrierte Passkeys</div>
+                        <div id="passkeys-list" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: SSO (OIDC) & Password -->
+                <div id="tab-sso" class="settings-pane space-y-5" style="display: none;">
+                    <div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <div>
+                                <div class="font-semibold text-gray-200">OIDC Single Sign-On für mein Konto aktivieren</div>
+                                <div id="user-oidc-status" class="text-xs text-gray-400">Optionaler Login über deinen OIDC Identity Provider.</div>
+                            </div>
+                            <input type="checkbox" id="set-user-oidc-enabled" class="w-4 h-4 accent-teal-500" />
+                        </label>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-300 mb-1">E-Mail-Adresse (zur OIDC Konto-Zuordnung)</label>
+                            <input type="email" id="set-user-email" placeholder="name@example.com" />
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button type="button" id="save-sso-user-btn" class="px-4 py-2 rounded-xl text-white font-semibold text-xs border-0" style="background-color:#009991;">SSO-Präferenz speichern</button>
+                            <button type="button" id="unlink-oidc-btn" style="display: none;" class="px-3 py-2 rounded-xl text-xs text-gray-300 bg-gray-800 border border-gray-700">OIDC-Verknüpfung zurücksetzen</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
+                        <div class="font-semibold text-gray-200">Lokales Passwort ändern</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">Aktuelles Passwort</label>
+                                <input type="password" id="pw-current" autocomplete="current-password" />
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">Neues Passwort (min. 8 Zeichen)</label>
+                                <input type="password" id="pw-new" autocomplete="new-password" />
+                            </div>
+                        </div>
+                        <button type="button" id="change-pw-btn" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 font-semibold text-xs border border-gray-700">Passwort aktualisieren</button>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Administration (Admins only) -->
+                <div id="tab-admin" class="settings-pane space-y-6" style="display: none;">
+                    <div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3.5">
+                        <div class="font-semibold text-gray-100">Registrierung &amp; Globaler OIDC Identity Provider</div>
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-xs text-gray-300">Offene Selbstregistrierung auf der Login-Seite erlauben</span>
+                            <input type="checkbox" id="adm-allow-reg" class="w-4 h-4 accent-teal-500" />
+                        </label>
+                        <hr class="border-gray-800" />
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="text-xs font-semibold text-teal-300">OIDC Single Sign-On global aktivieren</span>
+                            <input type="checkbox" id="adm-oidc-enabled" class="w-4 h-4 accent-teal-500" />
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">Anzeigename (Button)</label>
+                                <input type="text" id="adm-oidc-name" placeholder="z. B. Authentik / Keycloak / Pocket ID" />
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">Scopes</label>
+                                <input type="text" id="adm-oidc-scopes" placeholder="openid profile email" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">OIDC Issuer URL (https://...)</label>
+                            <input type="url" id="adm-oidc-issuer" placeholder="https://auth.example.com/application/o/parqet" />
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">OIDC Client ID</label>
+                                <input type="text" id="adm-oidc-client-id" />
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">OIDC Client Secret</label>
+                                <input type="password" id="adm-oidc-client-secret" placeholder="Leer lassen um gespeichertes Secret zu behalten" />
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500">OIDC Redirect URI für Identity Provider: <code id="detected-oidc-cb" class="text-teal-400"></code></p>
+                        <button type="button" id="save-admin-settings-btn" class="px-4 py-2 rounded-xl text-white font-semibold text-xs border-0" style="background-color:#009991;">Admin- &amp; OIDC-Konfiguration speichern</button>
+                    </div>
+
+                    <div class="p-4 rounded-xl bg-gray-900/50 border border-gray-800 space-y-3">
+                        <div class="font-semibold text-gray-100">Benutzerverwaltung</div>
+                        <div id="admin-users-list" class="space-y-2"></div>
+                        <hr class="border-gray-800 my-2" />
+                        <div class="text-xs font-semibold text-gray-300">Neuen Benutzer anlegen</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" id="adm-new-username" placeholder="Benutzername" />
+                            <input type="email" id="adm-new-email" placeholder="E-Mail (optional)" />
+                            <input type="password" id="adm-new-password" placeholder="Passwort (min. 8 Z.)" />
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                            <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                                <input type="checkbox" id="adm-new-is-admin" class="accent-teal-500" /> Administratorrechte
+                            </label>
+                            <button type="button" id="adm-create-user-btn" class="px-4 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-100 font-semibold text-xs border border-gray-700">+ Benutzer erstellen</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script nonce="{{CSP_NONCE}}">
+        let currentUserProfile = null;
         let allPortfolios = [];
         let currentPortfolio = {};
         let currentHoldings = [];
@@ -282,11 +491,389 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function b64urlToBytes(base64url) {
+            const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
+            const base64 = (base64url + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const raw = atob(base64);
+            const out = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+            return out;
+        }
+
+        function bytesToB64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
         function formatCurrency(value) {
             return Number(value || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
         }
 
+        function showSettingsFeedback(message, isError = false) {
+            const el = document.getElementById('settings-feedback');
+            el.textContent = message;
+            el.className = isError
+                ? 'p-3 rounded-xl text-xs font-medium bg-red-500/15 border border-red-500/30 text-red-300'
+                : 'p-3 rounded-xl text-xs font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+            el.style.display = 'block';
+        }
+
+        async function loadUserProfile() {
+            const res = await fetch('/api/user/me');
+            if (res.status === 401) {
+                window.location.href = '/login';
+                return null;
+            }
+            if (!res.ok) return null;
+            const data = await res.json();
+            currentUserProfile = data;
+
+            const u = data.user;
+            document.getElementById('user-badge').textContent = u.is_admin
+                ? `👤 ${u.username} (Admin)`
+                : `👤 ${u.username}`;
+
+            // Populate Settings Modal
+            document.getElementById('set-parqet-client-id').value = u.parqet_client_id || '';
+            document.getElementById('set-parqet-redirect-uri').value = u.parqet_redirect_uri || '';
+            document.getElementById('detected-parqet-cb').textContent = data.detected_parqet_callback_url || '';
+            document.getElementById('env-fallback-hint').textContent = (!u.parqet_client_id && u.has_env_parqet_fallback)
+                ? 'Aktuell wird die Standard-Client-ID aus der .env-Datei verwendet.'
+                : '';
+
+            const statusLbl = document.getElementById('parqet-status-label');
+            const discBtn = document.getElementById('disconnect-parqet-btn');
+            if (u.parqet_connected) {
+                statusLbl.textContent = 'Verbunden & aktiv (OAuth-Tokens verschlüsselt gespeichert)';
+                statusLbl.className = 'text-xs text-emerald-400 mt-0.5';
+                discBtn.style.display = 'inline-block';
+            } else if (u.parqet_configured) {
+                statusLbl.textContent = 'Client ID hinterlegt – klicke auf „Mit Parqet verbinden“ zur Autorisierung.';
+                statusLbl.className = 'text-xs text-amber-300 mt-0.5';
+                discBtn.style.display = 'none';
+            } else {
+                statusLbl.textContent = 'Noch keine Parqet Client ID hinterlegt.';
+                statusLbl.className = 'text-xs text-gray-400 mt-0.5';
+                discBtn.style.display = 'none';
+            }
+
+            // Passkeys
+            document.getElementById('set-passkey-enabled').checked = !!u.passkey_enabled;
+            if (!window.isSecureContext || !window.PublicKeyCredential) {
+                document.getElementById('passkey-https-warning').style.display = 'block';
+            }
+            renderPasskeysList(data.passkeys || []);
+
+            // User SSO
+            document.getElementById('set-user-oidc-enabled').checked = !!u.oidc_enabled;
+            document.getElementById('set-user-email').value = u.email || '';
+            document.getElementById('user-oidc-status').textContent = data.global_oidc_enabled
+                ? (u.oidc_linked ? `Verknüpft mit ${data.global_oidc_provider_name}` : `Aktiv (${data.global_oidc_provider_name}) – Zuordnung beim nächsten SSO-Login per E-Mail/Benutzername.`)
+                : 'Hinweis: Der Administrator hat noch keinen globalen OIDC-Provider aktiviert.';
+            document.getElementById('unlink-oidc-btn').style.display = u.oidc_linked ? 'inline-block' : 'none';
+
+            // Admin Tab
+            const adminTrigger = document.getElementById('admin-tab-trigger');
+            if (u.is_admin && data.admin_settings) {
+                adminTrigger.style.display = 'inline-block';
+                const adm = data.admin_settings;
+                document.getElementById('adm-allow-reg').checked = !!adm.allow_registration;
+                document.getElementById('adm-oidc-enabled').checked = !!adm.oidc_enabled;
+                document.getElementById('adm-oidc-name').value = adm.oidc_provider_name || '';
+                document.getElementById('adm-oidc-scopes').value = adm.oidc_scopes || 'openid profile email';
+                document.getElementById('adm-oidc-issuer').value = adm.oidc_issuer_url || '';
+                document.getElementById('adm-oidc-client-id').value = adm.oidc_client_id || '';
+                document.getElementById('adm-oidc-client-secret').value = '';
+                document.getElementById('adm-oidc-client-secret').placeholder = adm.oidc_has_client_secret
+                    ? '•••••••• (Gespeichert – leer lassen zum Behalten)'
+                    : 'OIDC Client Secret eingeben';
+                document.getElementById('detected-oidc-cb').textContent = data.detected_oidc_callback_url || '';
+                renderAdminUsers(data.users || [], u.id);
+            } else {
+                adminTrigger.style.display = 'none';
+            }
+            return data;
+        }
+
+        function renderPasskeysList(passkeys) {
+            const container = document.getElementById('passkeys-list');
+            container.innerHTML = '';
+            if (!passkeys.length) {
+                container.innerHTML = '<div class="text-xs text-gray-500 py-2">Noch keine Passkeys registriert.</div>';
+                return;
+            }
+            passkeys.forEach(pk => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-3 rounded-xl bg-gray-900/60 border border-gray-800';
+                const created = new Date(pk.created_at * 1000).toLocaleDateString('de-DE');
+                const used = pk.last_used_at ? ` · Zuletzt genutzt: ${new Date(pk.last_used_at * 1000).toLocaleDateString('de-DE')}` : '';
+                row.innerHTML = `
+                    <div>
+                        <div class="font-semibold text-gray-200 text-xs">🔑 ${escapeHtml(pk.name)}</div>
+                        <div class="text-xs text-gray-500">Erstellt: ${escapeHtml(created)}${escapeHtml(used)}</div>
+                    </div>
+                `;
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'text-xs px-2.5 py-1 rounded-lg bg-red-500/10 text-red-300 border border-red-500/30';
+                delBtn.textContent = 'Entfernen';
+                delBtn.addEventListener('click', async () => {
+                    const res = await fetch(`/api/auth/passkeys/${pk.id}`, { method: 'DELETE' });
+                    if (res.ok) {
+                        showSettingsFeedback('Passkey entfernt.');
+                        await loadUserProfile();
+                    }
+                });
+                row.appendChild(delBtn);
+                container.appendChild(row);
+            });
+        }
+
+        function renderAdminUsers(users, selfId) {
+            const container = document.getElementById('admin-users-list');
+            container.innerHTML = '';
+            users.forEach(u => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-xs';
+                const badges = [
+                    u.is_admin ? 'Admin' : 'User',
+                    `${u.passkey_count} Passkey(s)`,
+                    u.oidc_enabled ? 'OIDC an' : 'OIDC aus',
+                    u.parqet_connected ? 'Parqet verbunden' : 'Parqet getrennt',
+                ].join(' · ');
+                row.innerHTML = `
+                    <div>
+                        <span class="font-semibold text-gray-200">${escapeHtml(u.username)}</span>
+                        ${u.email ? `<span class="text-gray-500 ml-1">(${escapeHtml(u.email)})</span>` : ''}
+                        <div class="text-gray-500 mt-0.5">${escapeHtml(badges)}</div>
+                    </div>
+                `;
+                if (u.id !== selfId) {
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'text-xs px-2.5 py-1 rounded-lg bg-red-500/10 text-red-300 border border-red-500/30';
+                    delBtn.textContent = 'Löschen';
+                    delBtn.addEventListener('click', async () => {
+                        const res = await fetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
+                        if (res.ok) {
+                            showSettingsFeedback(`Benutzer ${u.username} gelöscht.`);
+                            await loadUserProfile();
+                        }
+                    });
+                    row.appendChild(delBtn);
+                }
+                container.appendChild(row);
+            });
+        }
+
+        function openSettingsModal(initialTab = 'tab-parqet') {
+            document.getElementById('settings-feedback').style.display = 'none';
+            switchSettingsTab(initialTab);
+            loadUserProfile();
+            document.getElementById('settings-modal').style.display = 'flex';
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').style.display = 'none';
+        }
+
+        function switchSettingsTab(tabId) {
+            document.querySelectorAll('.settings-pane').forEach(p => { p.style.display = 'none'; });
+            document.querySelectorAll('.settings-tab').forEach(b => b.classList.remove('active'));
+            const pane = document.getElementById(tabId);
+            if (pane) pane.style.display = 'block';
+            const btn = document.querySelector(`.settings-tab[data-tab="${tabId}"]`);
+            if (btn) btn.classList.add('active');
+        }
+
+        document.querySelectorAll('.settings-tab').forEach(btn => {
+            btn.addEventListener('click', () => switchSettingsTab(btn.getAttribute('data-tab')));
+        });
+
+        document.getElementById('open-settings-btn').addEventListener('click', () => openSettingsModal('tab-parqet'));
+        document.getElementById('onboarding-settings-btn').addEventListener('click', () => openSettingsModal('tab-parqet'));
+        document.getElementById('close-settings-btn').addEventListener('click', closeSettingsModal);
+        document.getElementById('settings-modal').addEventListener('click', (evt) => {
+            if (evt.target === evt.currentTarget) closeSettingsModal();
+        });
+
+        document.getElementById('save-parqet-settings-btn').addEventListener('click', async () => {
+            const cid = document.getElementById('set-parqet-client-id').value.trim();
+            const redir = document.getElementById('set-parqet-redirect-uri').value.trim();
+            const res = await fetch('/api/user/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ parqet_client_id: cid, parqet_redirect_uri: redir }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return showSettingsFeedback(body.detail || 'Speichern fehlgeschlagen.', true);
+            showSettingsFeedback('Parqet API-Zugangsdaten gespeichert.');
+            await loadUserProfile();
+            loadPortfolios();
+        });
+
+        document.getElementById('disconnect-parqet-btn').addEventListener('click', async () => {
+            const res = await fetch('/api/parqet/disconnect', { method: 'POST' });
+            if (res.ok) {
+                showSettingsFeedback('Parqet-Verbindung getrennt.');
+                await loadUserProfile();
+                loadPortfolios();
+            }
+        });
+
+        document.getElementById('set-passkey-enabled').addEventListener('change', async (evt) => {
+            const res = await fetch('/api/user/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ passkey_enabled: evt.target.checked }),
+            });
+            if (res.ok) showSettingsFeedback('Passkey-Einstellung aktualisiert.');
+        });
+
+        document.getElementById('register-passkey-btn').addEventListener('click', async () => {
+            if (!window.isSecureContext || !window.PublicKeyCredential) {
+                return showSettingsFeedback('Passkeys erfordern HTTPS oder http://localhost.', true);
+            }
+            try {
+                const optRes = await fetch('/api/auth/passkeys/register/options', { method: 'POST' });
+                const optData = await optRes.json();
+                if (!optRes.ok) throw new Error(optData.detail || 'Fehler beim Starten der Registrierung.');
+
+                const publicKey = optData.publicKey;
+                publicKey.challenge = b64urlToBytes(publicKey.challenge);
+                publicKey.user.id = b64urlToBytes(publicKey.user.id);
+                if (Array.isArray(publicKey.excludeCredentials)) {
+                    publicKey.excludeCredentials = publicKey.excludeCredentials.map(c => ({
+                        ...c,
+                        id: b64urlToBytes(c.id),
+                    }));
+                }
+
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred) throw new Error('Kein Passkey erstellt.');
+
+                const pkName = document.getElementById('new-passkey-name').value.trim() || 'Passkey / Touch ID';
+                const verRes = await fetch('/api/auth/passkeys/register/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        challenge_id: optData.challenge_id,
+                        name: pkName,
+                        credential: {
+                            id: cred.id,
+                            rawId: bytesToB64url(cred.rawId),
+                            type: cred.type,
+                            response: {
+                                attestationObject: bytesToB64url(cred.response.attestationObject),
+                                clientDataJSON: bytesToB64url(cred.response.clientDataJSON),
+                            },
+                        },
+                    }),
+                });
+                const verBody = await verRes.json().catch(() => ({}));
+                if (!verRes.ok) throw new Error(verBody.detail || 'Passkey-Prüfung fehlgeschlagen.');
+
+                document.getElementById('new-passkey-name').value = '';
+                showSettingsFeedback('Passkey / Touch ID erfolgreich registriert!');
+                await loadUserProfile();
+            } catch (err) {
+                if (err.name !== 'NotAllowedError') {
+                    showSettingsFeedback(err.message || 'Passkey-Registrierung fehlgeschlagen.', true);
+                }
+            }
+        });
+
+        document.getElementById('save-sso-user-btn').addEventListener('click', async () => {
+            const res = await fetch('/api/user/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    oidc_enabled: document.getElementById('set-user-oidc-enabled').checked,
+                    email: document.getElementById('set-user-email').value.trim(),
+                }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return showSettingsFeedback(body.detail || 'Fehler beim Speichern.', true);
+            showSettingsFeedback('SSO-Einstellungen gespeichert.');
+            await loadUserProfile();
+        });
+
+        document.getElementById('unlink-oidc-btn').addEventListener('click', async () => {
+            const res = await fetch('/api/user/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ unlink_oidc: true }),
+            });
+            if (res.ok) {
+                showSettingsFeedback('OIDC-Subjekt-Verknüpfung zurückgesetzt.');
+                await loadUserProfile();
+            }
+        });
+
+        document.getElementById('change-pw-btn').addEventListener('click', async () => {
+            const cur = document.getElementById('pw-current').value;
+            const nw = document.getElementById('pw-new').value;
+            const res = await fetch('/api/user/password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password: cur, new_password: nw }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return showSettingsFeedback(body.detail || 'Passwortänderung fehlgeschlagen.', true);
+            document.getElementById('pw-current').value = '';
+            document.getElementById('pw-new').value = '';
+            showSettingsFeedback('Passwort erfolgreich aktualisiert.');
+        });
+
+        document.getElementById('save-admin-settings-btn').addEventListener('click', async () => {
+            const payload = {
+                allow_registration: document.getElementById('adm-allow-reg').checked,
+                oidc_enabled: document.getElementById('adm-oidc-enabled').checked,
+                oidc_provider_name: document.getElementById('adm-oidc-name').value.trim(),
+                oidc_scopes: document.getElementById('adm-oidc-scopes').value.trim(),
+                oidc_issuer_url: document.getElementById('adm-oidc-issuer').value.trim(),
+                oidc_client_id: document.getElementById('adm-oidc-client-id').value.trim(),
+            };
+            const sec = document.getElementById('adm-oidc-client-secret').value.trim();
+            if (sec) payload.oidc_client_secret = sec;
+
+            const res = await fetch('/api/admin/settings', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return showSettingsFeedback(body.detail || 'Fehler beim Speichern.', true);
+            showSettingsFeedback('Admin- & OIDC-Konfiguration gespeichert.');
+            await loadUserProfile();
+        });
+
+        document.getElementById('adm-create-user-btn').addEventListener('click', async () => {
+            const username = document.getElementById('adm-new-username').value.trim();
+            const email = document.getElementById('adm-new-email').value.trim();
+            const password = document.getElementById('adm-new-password').value;
+            const is_admin = document.getElementById('adm-new-is-admin').checked;
+            const res = await fetch('/api/admin/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, email, password, is_admin }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) return showSettingsFeedback(body.detail || 'Benutzer konnte nicht erstellt werden.', true);
+            document.getElementById('adm-new-username').value = '';
+            document.getElementById('adm-new-email').value = '';
+            document.getElementById('adm-new-password').value = '';
+            document.getElementById('adm-new-is-admin').checked = false;
+            showSettingsFeedback(`Benutzer ${username} erfolgreich angelegt.`);
+            await loadUserProfile();
+        });
+
+        // --- Portfolio Dashboard Views ---
+
         function showLoading(message) {
+            document.getElementById('parqet-connect-card').style.display = 'none';
             const loadingEl = document.getElementById('loading');
             const spinnerEl = document.getElementById('loading-spinner-container');
             const errorEl = document.getElementById('error-container');
@@ -332,6 +919,18 @@
             }
         }
 
+        function showParqetOnboarding() {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('view-portfolios').style.display = 'none';
+            document.getElementById('view-details').style.display = 'none';
+            const configured = currentUserProfile?.user?.parqet_configured;
+            document.getElementById('onboarding-parqet-link').style.display = configured ? 'inline-flex' : 'none';
+            document.getElementById('parqet-connect-desc').textContent = configured
+                ? 'Deine Parqet Client ID ist hinterlegt. Klicke jetzt auf „Connect with Parqet“, um den Lesezugriff auf deine Portfolios freizugeben.'
+                : 'Hinterlege zuerst deine Parqet Client ID in den Benutzereinstellungen (⚙️ API-Zugangsdaten konfigurieren) und verbinde anschließend dein Parqet-Konto.';
+            document.getElementById('parqet-connect-card').style.display = 'block';
+        }
+
         async function loadPortfolios() {
             try {
                 document.getElementById('view-portfolios').style.display = 'none';
@@ -341,6 +940,11 @@
                 const res = await fetch('/api/portfolios');
                 if (res.status === 401) {
                     window.location.href = '/login';
+                    return;
+                }
+                if (res.status === 428) {
+                    await loadUserProfile();
+                    showParqetOnboarding();
                     return;
                 }
                 if (!res.ok) throw new Error(await parseErrorResponse(res));
@@ -411,10 +1015,8 @@
 
             try {
                 const res = await fetch(`/api/portfolio/${encodeURIComponent(portfolioId)}`);
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
+                if (res.status === 401) { window.location.href = '/login'; return; }
+                if (res.status === 428) { await loadUserProfile(); showParqetOnboarding(); return; }
                 if (!res.ok) throw new Error(await parseErrorResponse(res));
 
                 const data = await res.json();
@@ -628,12 +1230,8 @@
         }
 
         function getTimeScaleConfig(interval) {
-            if (interval === 'today') {
-                return { unit: 'hour', displayFormats: { hour: 'HH:mm' } };
-            }
-            if (interval === '7d' || interval === '1m') {
-                return { unit: 'day', displayFormats: { day: 'dd.MM.' } };
-            }
+            if (interval === 'today') return { unit: 'hour', displayFormats: { hour: 'HH:mm' } };
+            if (interval === '7d' || interval === '1m') return { unit: 'day', displayFormats: { day: 'dd.MM.' } };
             return { unit: 'month', displayFormats: { month: 'MMM yy' } };
         }
 
@@ -644,10 +1242,7 @@
 
             try {
                 const res = await fetch(`/api/portfolio/${encodeURIComponent(portfolioId)}/performance?interval=${encodeURIComponent(interval)}`);
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
+                if (res.status === 401) { window.location.href = '/login'; return; }
                 if (!res.ok) throw new Error(await parseErrorResponse(res));
                 const data = await res.json();
 
@@ -672,9 +1267,7 @@
                 const isPositive = values.length > 1 ? values[values.length - 1] >= values[0] : true;
                 const chartColor = isPositive ? '#10b981' : '#ef4444';
 
-                if (performanceChartInstance) {
-                    performanceChartInstance.destroy();
-                }
+                if (performanceChartInstance) performanceChartInstance.destroy();
                 const ctx = chartCanvas.getContext('2d');
                 const gradient = ctx.createLinearGradient(0, 0, 0, 320);
                 gradient.addColorStop(0, `${chartColor}40`);
@@ -700,10 +1293,7 @@
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        interaction: {
-                            mode: 'index',
-                            intersect: false,
-                        },
+                        interaction: { mode: 'index', intersect: false },
                         plugins: {
                             legend: { display: false },
                             tooltip: {
@@ -715,7 +1305,6 @@
                                         tooltipEl.style.opacity = 0;
                                         return;
                                     }
-
                                     if (tooltipModel.body && tooltipModel.dataPoints?.length) {
                                         const point = tooltipModel.dataPoints[0];
                                         const rawDate = labels[point.dataIndex];
@@ -727,10 +1316,8 @@
                                         document.getElementById('tooltip-date').innerText = formattedDate;
                                         document.getElementById('tooltip-value').innerText = formatCurrency(point.raw);
                                     }
-
                                     const { offsetLeft: posX, offsetTop: posY, clientWidth } = context.chart.canvas;
                                     const clampedX = Math.min(Math.max(tooltipModel.caretX, 60), Math.max(clientWidth - 60, 60));
-
                                     tooltipEl.style.opacity = 1;
                                     tooltipEl.style.left = (posX + clampedX) + 'px';
                                     tooltipEl.style.top = Math.max(posY + tooltipModel.caretY, 48) + 'px';
@@ -760,8 +1347,6 @@
                     }
                 });
             } catch (error) {
-                console.error('Fehler beim Laden des Performance-Charts:', error);
-                const errorMessage = error.message || JSON.stringify(error);
                 if (performanceChartInstance) {
                     performanceChartInstance.destroy();
                     performanceChartInstance = null;
@@ -771,7 +1356,7 @@
                 ctx.fillStyle = '#ef4444';
                 ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(`Fehler: ${errorMessage}`, chartCanvas.width / 2, chartCanvas.height / 2, chartCanvas.width - 20);
+                ctx.fillText(`Fehler: ${error.message || error}`, chartCanvas.width / 2, chartCanvas.height / 2, chartCanvas.width - 20);
             } finally {
                 loadingOverlay.style.display = 'none';
             }
@@ -780,8 +1365,7 @@
         function toggleDetails(cardElement) {
             const content = cardElement.querySelector('.details-content');
             if (content) {
-                const isVisible = content.style.display !== 'none';
-                content.style.display = isVisible ? 'none' : 'block';
+                content.style.display = content.style.display !== 'none' ? 'none' : 'block';
             }
         }
 
@@ -821,9 +1405,7 @@
             const groupedHoldings = {};
             holdings.forEach(h => {
                 const assetType = classifyAssetType(h);
-                if (!groupedHoldings[assetType]) {
-                    groupedHoldings[assetType] = [];
-                }
+                if (!groupedHoldings[assetType]) groupedHoldings[assetType] = [];
                 groupedHoldings[assetType].push(h);
             });
 
@@ -833,9 +1415,7 @@
                     const val = h.position?.currentValue || h.currentValue || h.value || h.marketValue || 0;
                     return sum + Number(val);
                 }, 0);
-                if (totalValue > 0) {
-                    typeMap[type.toUpperCase()] = totalValue;
-                }
+                if (totalValue > 0) typeMap[type.toUpperCase()] = totalValue;
             }
 
             const allocationLabels = Object.keys(typeMap);
@@ -859,8 +1439,7 @@
                     maintainAspectRatio: false,
                     onClick: (evt, elements) => {
                         if (elements.length > 0 && allocationLabels.length > 0) {
-                            const clickedIndex = elements[0].index;
-                            const clickedLabel = allocationChartInstance.data.labels[clickedIndex];
+                            const clickedLabel = allocationChartInstance.data.labels[elements[0].index];
                             const originalType = Object.keys(groupedHoldings).find(k => k.toUpperCase() === clickedLabel);
                             if (originalType && groupedHoldings[originalType].length > 1) {
                                 renderDeepDiveChart(originalType, groupedHoldings[originalType]);
@@ -871,9 +1450,7 @@
                         legend: { position: 'bottom', labels: { color: '#9ca3af', boxWidth: 12, font: { size: 11 } } },
                         tooltip: {
                             callbacks: {
-                                label: (ctx) => allocationLabels.length
-                                    ? ` ${ctx.label}: ${formatCurrency(ctx.raw)}`
-                                    : ' Keine Daten'
+                                label: (ctx) => allocationLabels.length ? ` ${ctx.label}: ${formatCurrency(ctx.raw)}` : ' Keine Daten'
                             }
                         }
                     },
@@ -920,8 +1497,7 @@
                     maintainAspectRatio: false,
                     onClick: (evt, elements) => {
                         if (elements.length > 0) {
-                            const clickedIndex = elements[0].index;
-                            const clickedHolding = sortedHoldings[clickedIndex];
+                            const clickedHolding = sortedHoldings[elements[0].index];
                             if (clickedHolding && clickedHolding.id) {
                                 loadActivities(currentPortfolio.id, clickedHolding.id, clickedHolding.name);
                             }
@@ -931,10 +1507,7 @@
                         legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                title: (items) => {
-                                    const idx = items[0]?.dataIndex ?? 0;
-                                    return sortedHoldings[idx]?.name || 'Keine Daten';
-                                },
+                                title: (items) => sortedHoldings[items[0]?.dataIndex ?? 0]?.name || 'Keine Daten',
                                 label: (ctx) => ` ${formatCurrency(ctx.raw)}`
                             }
                         }
@@ -968,19 +1541,15 @@
             .filter(h => h.value > 0)
             .sort((a, b) => b.value - a.value);
 
-            const labels = positions.map(p => p.name);
-            const values = positions.map(p => p.value);
-            const colors = positions.map(p => assetColorMap[p.name] || '#64748b');
-
             if (allocationChartInstance) allocationChartInstance.destroy();
             const ctxAlloc = document.getElementById('allocationChart').getContext('2d');
             allocationChartInstance = new Chart(ctxAlloc, {
                 type: 'doughnut',
                 data: {
-                    labels: labels,
+                    labels: positions.map(p => p.name),
                     datasets: [{
-                        data: values,
-                        backgroundColor: colors,
+                        data: positions.map(p => p.value),
+                        backgroundColor: positions.map(p => assetColorMap[p.name] || '#64748b'),
                         borderWidth: 0
                     }]
                 },
@@ -989,11 +1558,7 @@
                     maintainAspectRatio: false,
                     plugins: {
                         legend: { position: 'bottom', labels: { color: '#9ca3af', boxWidth: 12, font: { size: 11 } } },
-                        tooltip: {
-                            callbacks: {
-                                label: (ctx) => ` ${ctx.label}: ${formatCurrency(ctx.raw)}`
-                            }
-                        }
+                        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatCurrency(ctx.raw)}` } }
                     },
                     cutout: '70%'
                 }
@@ -1011,13 +1576,10 @@
             const section = document.getElementById('zero-holdings-section');
             const btn = document.getElementById('zero-holdings-toggle-btn');
             const isVisible = section.style.display !== 'none';
-            if (isVisible) {
-                section.style.display = 'none';
-                btn.textContent = btn.textContent.replace('verbergen', 'anzeigen');
-            } else {
-                section.style.display = 'table-row-group';
-                btn.textContent = btn.textContent.replace('anzeigen', 'verbergen');
-            }
+            section.style.display = isVisible ? 'none' : 'table-row-group';
+            btn.textContent = isVisible
+                ? btn.textContent.replace('verbergen', 'anzeigen')
+                : btn.textContent.replace('anzeigen', 'verbergen');
         }
 
         async function loadActivities(portfolioId, holdingId, assetName) {
@@ -1027,10 +1589,7 @@
 
             try {
                 const res = await fetch(`/api/portfolio/${encodeURIComponent(portfolioId)}/holding/${encodeURIComponent(holdingId)}/activities`);
-                if (res.status === 401) {
-                    window.location.href = '/login';
-                    return;
-                }
+                if (res.status === 401) { window.location.href = '/login'; return; }
                 if (!res.ok) throw new Error(await parseErrorResponse(res));
                 const data = await res.json();
                 const activities = data.activities || [];
@@ -1107,15 +1666,9 @@
             const num = Number(value || 0);
             let colorClass = 'text-gray-400';
             let arrow = '';
-            if (num > 0) {
-                colorClass = 'text-emerald-400';
-                arrow = '↑';
-            } else if (num < 0) {
-                colorClass = 'text-red-400';
-                arrow = '↓';
-            }
-            const formattedValue = (num * 100).toFixed(2) + '%';
-            return { value: formattedValue, color: colorClass, arrow: arrow };
+            if (num > 0) { colorClass = 'text-emerald-400'; arrow = '↑'; }
+            else if (num < 0) { colorClass = 'text-red-400'; arrow = '↓'; }
+            return { value: (num * 100).toFixed(2) + '%', color: colorClass, arrow: arrow };
         }
 
         document.getElementById('refresh-btn').addEventListener('click', () => {
@@ -1128,10 +1681,16 @@
             if (evt.target === evt.currentTarget) closeModal();
         });
         document.addEventListener('keydown', (evt) => {
-            if (evt.key === 'Escape') closeModal();
+            if (evt.key === 'Escape') {
+                closeModal();
+                closeSettingsModal();
+            }
         });
 
-        loadPortfolios();
+        (async () => {
+            const profile = await loadUserProfile();
+            if (profile) loadPortfolios();
+        })();
     </script>
 </body>
 </html>

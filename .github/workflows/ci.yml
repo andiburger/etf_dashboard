@@ -37,15 +37,15 @@ jobs:
           pip install bandit coverage pip-audit
 
       - name: Verify Python bytecode compilation
-        run: python -m py_compile app.py
+        run: python -m py_compile app.py auth_crypto.py db.py
 
       - name: Run PyUnit test suite & enforce >99% code coverage
         run: |
           coverage run -m unittest discover -s tests -v
-          coverage report --fail-under=99 --show-missing --include="app.py"
+          coverage report --fail-under=99 --show-missing --include="app.py,auth_crypto.py,db.py"
 
       - name: Run Bandit static security scan (SAST)
-        run: bandit -r app.py -ll -ii
+        run: bandit -r app.py auth_crypto.py db.py -ll -ii
 
       - name: Audit dependencies for known vulnerabilities (OSV / PyPA)
         run: pip-audit -r requirements.txt
@@ -75,7 +75,7 @@ jobs:
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:4444/health | grep -q '"ok"'; then
               echo "Container health check passed!"
-              curl -fsSI http://127.0.0.1:4444/ | grep -i "content-security-policy:"
+              curl -fsSI http://127.0.0.1:4444/login | grep -i "content-security-policy:"
               docker rm -f etf_ci
               exit 0
             fi

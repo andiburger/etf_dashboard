@@ -39,14 +39,15 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
         self.assertEqual(validator.scripts_without_nonce, [])
         self.assertGreaterEqual(validator.script_count, 4)
 
-    def test_login_template_clean_and_has_placeholders(self) -> None:
+    def test_login_template_clean_and_strict_csp_nonce(self) -> None:
         login_html = (ROOT_DIR / "templates" / "login.html").read_text(encoding="utf-8")
-        self.assertIn("{{AUTH_URL}}", login_html)
-        self.assertIn("{{REDIRECT_URI}}", login_html)
+        self.assertTrue(login_html.lstrip().startswith("<!DOCTYPE html>"))
+        self.assertTrue(login_html.rstrip().endswith("</html>"))
         validator = _StrictCSPHTMLValidator()
         validator.feed(login_html)
         self.assertEqual(validator.inline_event_handlers, [])
-        self.assertEqual(validator.script_count, 0)
+        self.assertEqual(validator.scripts_without_nonce, [])
+        self.assertEqual(validator.script_count, 1)
 
     def test_requirements_exact_pins_and_no_pydantic_core(self) -> None:
         lines = [

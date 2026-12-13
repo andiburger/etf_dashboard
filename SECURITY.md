@@ -6,19 +6,18 @@ Security updates are applied to the latest release on the `main` branch and publ
 
 | Version | Supported |
 | ------- | --------- |
-| `latest` / latest `v*.*.*` tag | ✅ |
-| Older tags | ❌ |
+| `1.1.x` / `latest` | ✅ |
+| `< 1.1.0` | ❌ |
 
 ## Security Architecture & Hardening Controls
 
-- **OAuth 2.0 PKCE (S256) & Browser-Bound State:** Authentication uses Parqet's official OAuth 2.0 PKCE flow (`portfolio:read` read-only scope) with single-use server-side `state` tokens bound to an `HttpOnly`, `SameSite=Lax` browser cookie to prevent both classic OAuth CSRF and Login CSRF.
-- **Session Isolation (`HttpOnly` Cookie):** Authenticated sessions require a 256-bit cryptographically random `parqet_session` `HttpOnly` cookie; only its SHA-256 hash is stored on disk (`0600` permissions), preventing other devices on a local network from accessing `/api/*` endpoints.
-- **Strict Content-Security-Policy (CSP Nonces):** Every HTML response generates a unique cryptographic CSP nonce (`script-src 'self' 'nonce-...'`), eliminating `'unsafe-inline'` script execution and mitigating XSS.
-- **HTTP Hardening Headers:** Responses enforce `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` over HTTPS.
-- **Host & Proxy Header Validation:** `X-Forwarded-Host` and `X-Forwarded-Proto` are ignored unless `TRUST_PROXY_HEADERS=true` is explicitly configured behind a trusted reverse proxy.
-- **Container Hardening:** Runs as non-login UID `10001` with root-owned immutable source files, `read_only: true` root filesystem, `cap_drop: [ALL]`, `no-new-privileges:true`, and a `noexec,nosuid,nodev` `/tmp` tmpfs.
-- **Supply Chain & CI Security:** Exact pinned pure-Python dependencies (`--only-binary=:all:`), weekly Dependabot updates (`pip`, `docker`, `github-actions`), Bandit SAST + `pip-audit` vulnerability scanning on every push/PR, and SLSA build provenance + SBOM attestations on published GHCR images.
+- **Multi-User Authentication & First-User Admin Lock:** Passwords are hashed with `PBKDF2-HMAC-SHA256` (600,000 iterations, 128-bit salt, constant-time verification) and protected by brute-force rate limiting. The first registered account becomes Admin and automatically disables open sign-ups.
+- **WebAuthn Passkeys / Touch ID (`ES256` & `RS256`):** Supports phishing-resistant FIDO2/WebAuthn Passkeys with strict origin, RP-ID hash, user-presence flag, curve-point validation, and signature-counter clone checks.
+- **Optional OIDC Single Sign-On:** Enforces `https://` discovery/token/JWKS endpoints, OAuth 2.0 PKCE (`S256`), browser-bound `HttpOnly` state cookies, cryptographic `nonce` verification, `RS256`/`ES256` JWKS signature verification, and explicit per-user opt-in (`oidc_enabled`) with subject (`sub`) binding.
+- **Authenticated Encryption at Rest:** Per-user Parqet Client IDs, Parqet OAuth access/refresh tokens, and OIDC client secrets are encrypted at rest in SQLite (`0600`) using Encrypt-then-MAC (`HMAC-SHA256` stream + constant-time `HMAC-SHA256` authentication tag) keyed by `APP_SECRET_KEY` or `/app/data/.master.key` (`0600`).
+- **Strict Content-Security-Policy (CSP Nonces):** Every HTML response generates a unique cryptographic CSP nonce (`script-src 'self' 'nonce-...'`), eliminating `'unsafe-inline'` script execution and inline HTML event handlers.
+- **Container & Supply-Chain Hardening:** Pure-Python pinned dependencies (`--only-binary=:all:`), non-login UID `10001`, root-owned immutable source files, `read_only: true` root filesystem, `cap_drop: [ALL]`, `no-new-privileges:true`, Bandit SAST, `pip-audit`, >99% PyUnit coverage gate, and SLSA build provenance + SBOM attestations.
 
 ## Reporting a Vulnerability
 
-Please **do not** open a public GitHub issue for security vulnerabilities. Instead, use GitHub's [Private Vulnerability Reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) feature on this repository so the issue can be triaged and patched responsibly before disclosure.
+Please **do not** open a public GitHub issue for security vulnerabilities. Instead, use GitHub's [Private Vulnerability Reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability) feature on this repository.
