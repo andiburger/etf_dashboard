@@ -77,7 +77,7 @@ jobs:
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:4444/health | grep -q '"ok"'; then
               echo "Container health check passed!"
-              curl -fsS http://127.0.0.1:4444/api/auth/status | grep -E -q '"needs_setup":[[:space:]]*true'
+              curl -fsS http://127.0.0.1:4444/api/auth/public-config | grep -E -q '"needs_setup":[[:space:]]*true'
               curl -fsSI http://127.0.0.1:4444/login | grep -i "content-security-policy:"
               docker rm -f etf_ci
               docker volume rm -f etf_ci_data
