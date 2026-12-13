@@ -62,10 +62,12 @@ jobs:
 
       - name: Run hardened container & verify /health and CSP headers
         run: |
+          docker volume create etf_ci_data
           docker run -d \
             --name etf_ci \
             --read-only \
             --tmpfs /tmp:size=16M,mode=1777,noexec,nosuid,nodev \
+            -v etf_ci_data:/app/data \
             --cap-drop ALL \
             --security-opt no-new-privileges:true \
             -e PARQET_CLIENT_ID="123e4567-e89b-12d3-a456-426614174000" \
@@ -75,8 +77,10 @@ jobs:
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:4444/health | grep -q '"ok"'; then
               echo "Container health check passed!"
+              curl -fsS http://127.0.0.1:4444/api/auth/status | grep -E -q '"needs_setup":[[:space:]]*true'
               curl -fsSI http://127.0.0.1:4444/login | grep -i "content-security-policy:"
               docker rm -f etf_ci
+              docker volume rm -f etf_ci_data
               exit 0
             fi
             sleep 1
@@ -85,4 +89,5 @@ jobs:
           echo "Container failed health check:"
           docker logs etf_ci
           docker rm -f etf_ci
+          docker volume rm -f etf_ci_data
           exit 1

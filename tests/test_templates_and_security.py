@@ -67,6 +67,7 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
         dockerfile = (ROOT_DIR / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("--only-binary=:all:", dockerfile)
         self.assertIn("USER 10001:10001", dockerfile)
+        self.assertIn('VOLUME ["/app/data"]', dockerfile)
         self.assertIn("--no-server-header", dockerfile)
         self.assertIn("HEALTHCHECK", dockerfile)
 

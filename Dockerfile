@@ -26,6 +26,8 @@ RUN chmod 0644 /app/VERSION /app/app.py /app/auth_crypto.py /app/db.py /app/requ
 
 USER 10001:10001
 
+VOLUME ["/app/data"]
+
 EXPOSE 4444
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
