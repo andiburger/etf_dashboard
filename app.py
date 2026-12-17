@@ -1,14 +1,19 @@
 import asyncio
 import base64
+from collections import deque
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 import hashlib
 import html
+import itertools
 import json
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import re
 import secrets
+import sys
 import time
 from typing import Any
 from urllib.parse import quote, urlencode, urlparse
@@ -34,11 +39,158 @@ from db import Database
 
 load_dotenv()
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-)
-logger = logging.getLogger("etf_dashboard")
+REQUEST_ID_VAR: ContextVar[str] = ContextVar("request_id", default="-")
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]+")
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9_\-]{4,64}$")
+SESSION_REF_PATTERN = re.compile(r"^[0-9a-f]{16}$")
+AUDIT_LOG_BUFFER: deque[dict[str, Any]] = deque(maxlen=250)
+PARQET_CACHE_TTL_SECONDS = 60
+PARQET_CACHE_MAX_ENTRIES = 128
+
+
+def sanitize_log_value(value: Any, max_len: int = 128) -> str:
+    """Strips control characters (CRLF log-injection defense) and bounds length."""
+    if value is None:
+        return "-"
+    cleaned = CONTROL_CHARS_RE.sub(" ", str(value)).strip()
+    if not cleaned:
+        return "-"
+    if len(cleaned) > max_len:
+        return f"{cleaned[:max_len]}..."
+    return cleaned
+
+
+def _parse_positive_int(raw: str | None, default: int) -> int:
+    if raw and raw.strip().isdigit() and int(raw.strip()) > 0:
+        return int(raw.strip())
+    return default
+
+
+class RequestContextFilter(logging.Filter):
+    """Injects the active request correlation ID into every emitted LogRecord."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = REQUEST_ID_VAR.get("-")
+        return True
+
+
+class JsonLogFormatter(logging.Formatter):
+    """Formats log records as single-line UTC JSON objects for structured log collectors."""
+
+    converter = time.gmtime
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, Any] = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%SZ"),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": getattr(record, "request_id", "-"),
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            payload["exception"] = self.formatException(record.exc_info)
+        return json.dumps(payload, ensure_ascii=False)
+
+
+class MemoryAuditLogHandler(logging.Handler):
+    """Retains recent INFO+ application & security audit events in a bounded ring buffer."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        AUDIT_LOG_BUFFER.append(
+            {
+                "timestamp": time.strftime(
+                    "%Y-%m-%dT%H:%M:%SZ", time.gmtime(record.created)
+                ),
+                "level": record.levelname,
+                "logger": record.name,
+                "request_id": getattr(record, "request_id", "-"),
+                "message": record.getMessage(),
+            }
+        )
+
+
+def configure_logging(
+    level_name: str | None = None,
+    log_format: str | None = None,
+    log_file: str | None = None,
+    max_bytes: int | None = None,
+    backup_count: int | None = None,
+) -> logging.Logger:
+    """Configures stdout and optional rotating file logging for `etf_dashboard`."""
+    raw_level = (
+        level_name if level_name is not None else os.getenv("LOG_LEVEL", "INFO")
+    ).strip().upper() or "INFO"
+    resolved_level = getattr(logging, raw_level, None)
+    invalid_level: str | None = None
+    if not isinstance(resolved_level, int):
+        invalid_level = raw_level
+        resolved_level = logging.INFO
+
+    raw_format = (
+        log_format if log_format is not None else os.getenv("LOG_FORMAT", "text")
+    ).strip().lower()
+    formatter: logging.Formatter = (
+        JsonLogFormatter()
+        if raw_format == "json"
+        else logging.Formatter(
+            "%(asctime)s [%(levelname)s] [req=%(request_id)s] %(name)s: %(message)s"
+        )
+    )
+
+    target_logger = logging.getLogger("etf_dashboard")
+    target_logger.setLevel(resolved_level)
+    target_logger.propagate = False
+
+    for existing_handler in list(target_logger.handlers):
+        target_logger.removeHandler(existing_handler)
+        existing_handler.close()
+
+    ctx_filter = RequestContextFilter()
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.addFilter(ctx_filter)
+    stream_handler.setFormatter(formatter)
+    target_logger.addHandler(stream_handler)
+
+    mem_handler = MemoryAuditLogHandler(level=logging.INFO)
+    mem_handler.addFilter(ctx_filter)
+    target_logger.addHandler(mem_handler)
+
+    resolved_file = (
+        log_file if log_file is not None else os.getenv("LOG_FILE", "")
+    ).strip()
+    if resolved_file:
+        file_path = Path(resolved_file)
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        resolved_max_bytes = (
+            max_bytes
+            if max_bytes is not None
+            else _parse_positive_int(os.getenv("LOG_MAX_BYTES"), 5 * 1024 * 1024)
+        )
+        resolved_backups = (
+            backup_count
+            if backup_count is not None
+            else _parse_positive_int(os.getenv("LOG_BACKUP_COUNT"), 3)
+        )
+        file_handler = RotatingFileHandler(
+            str(file_path),
+            maxBytes=resolved_max_bytes,
+            backupCount=resolved_backups,
+            encoding="utf-8",
+        )
+        file_handler.addFilter(ctx_filter)
+        file_handler.setFormatter(formatter)
+        target_logger.addHandler(file_handler)
+        os.chmod(file_path, 0o600)
+
+    if invalid_level:
+        target_logger.warning(
+            "Ungültiges LOG_LEVEL '%s' – verwende Standard INFO.",
+            sanitize_log_value(invalid_level, 32),
+        )
+    return target_logger
+
+
+logger = configure_logging()
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -119,17 +271,111 @@ validate_client_id_config(DEFAULT_PARQET_CLIENT_ID)
 master_key = load_or_create_master_key(MASTER_KEY_PATH, APP_SECRET_KEY)
 database = Database(DB_PATH, master_key)
 
-# Ephemeral In-Memory Challenge / State Caches
+# Ephemeral In-Memory Challenge / State / Response Caches
 pending_oauth_states: dict[str, dict[str, Any]] = {}
 pending_oidc_states: dict[str, dict[str, Any]] = {}
 pending_webauthn_challenges: dict[str, dict[str, Any]] = {}
 failed_login_attempts: dict[str, list[float]] = {}
+parqet_response_cache: dict[tuple[int, int, str], dict[str, Any]] = {}
+_CLIENT_CACHE_SEQ = itertools.count(1)
 token_refresh_lock = asyncio.Lock()
+
+
+def _client_cache_tag(client: Any) -> int:
+    tag = getattr(client, "_etf_cache_uid", None)
+    if not isinstance(tag, int):
+        tag = next(_CLIENT_CACHE_SEQ)
+        setattr(client, "_etf_cache_uid", tag)
+    return tag
+
+
+def invalidate_user_parqet_cache(user_id: int) -> None:
+    """Clears cached Parqet upstream responses for a single user."""
+    stale_keys = [k for k in parqet_response_cache if k[0] == user_id]
+    for key in stale_keys:
+        parqet_response_cache.pop(key, None)
+
+
+def _parqet_cache_get(
+    user_id: int, client: Any, key: str, refresh: bool = False
+) -> tuple[Any, float] | None:
+    now = time.time()
+    expired = [
+        k
+        for k, v in parqet_response_cache.items()
+        if now - float(v.get("fetched_at", 0.0)) > PARQET_CACHE_TTL_SECONDS
+    ]
+    for k in expired:
+        parqet_response_cache.pop(k, None)
+
+    full_key = (user_id, _client_cache_tag(client), key)
+    if refresh:
+        parqet_response_cache.pop(full_key, None)
+        return None
+    hit = parqet_response_cache.get(full_key)
+    if not hit:
+        return None
+    return hit["data"], float(hit["fetched_at"])
+
+
+def _parqet_cache_set(user_id: int, client: Any, key: str, data: Any) -> float:
+    now = time.time()
+    while len(parqet_response_cache) >= PARQET_CACHE_MAX_ENTRIES:
+        oldest_key = min(
+            parqet_response_cache,
+            key=lambda k: float(parqet_response_cache[k].get("fetched_at", 0.0)),
+        )
+        parqet_response_cache.pop(oldest_key, None)
+    parqet_response_cache[(user_id, _client_cache_tag(client), key)] = {
+        "data": data,
+        "fetched_at": now,
+    }
+    return now
+
+
+def _wants_refresh(request: Request) -> bool:
+    return request.query_params.get("refresh", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+def _json_with_cache_headers(
+    data: Any, fetched_at: float, cached: bool
+) -> JSONResponse:
+    return JSONResponse(
+        data,
+        headers={
+            "X-Fetched-At": str(int(fetched_at)),
+            "X-Cache-Hit": "true" if cached else "false",
+        },
+    )
 
 
 def hash_secret(token: str) -> str:
     """Computes a SHA-256 hex digest of a secret token for safe at-rest comparison."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def resolve_client_ip_from_scope(scope: Scope) -> str:
+    """Extracts and sanitizes the caller's IP address from an ASGI scope."""
+    if TRUST_PROXY_HEADERS:
+        for header_key, header_val in scope.get("headers", []):
+            if header_key == b"x-forwarded-for":
+                forwarded_ip = header_val.decode("latin1").split(",")[0].strip()
+                if forwarded_ip:
+                    return sanitize_log_value(forwarded_ip, 64)
+                break
+    client = scope.get("client")
+    if client and client[0]:
+        return sanitize_log_value(client[0], 64)
+    return "unknown"
+
+
+def resolve_client_ip(request: Request) -> str:
+    """Returns the sanitized client IP address for a Starlette Request."""
+    return resolve_client_ip_from_scope(request.scope)
 
 
 def resolve_request_origin(request: Request) -> tuple[str, str, str]:
@@ -152,6 +398,12 @@ def resolve_request_origin(request: Request) -> tuple[str, str, str]:
             host = forwarded_host
 
     if scheme not in ("http", "https") or not SAFE_HOST_PATTERN.match(host):
+        logger.warning(
+            "Ungültiger Host/Scheme abgelehnt: scheme=%s host=%s ip=%s",
+            sanitize_log_value(scheme, 16),
+            sanitize_log_value(host, 96),
+            resolve_client_ip(request),
+        )
         raise HTTPException(status_code=400, detail="Ungültiger Host-Header.")
 
     parsed = urlparse(f"{scheme}://{host}")
@@ -188,7 +440,7 @@ def validate_https_url(url: str, label: str) -> str:
 
 
 class SecurityHeadersMiddleware:
-    """Pure ASGI middleware adding strict security headers and per-request CSP nonces."""
+    """Pure ASGI middleware adding strict security headers, CSP nonces, X-Request-ID, and sanitized access logging."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -198,22 +450,37 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        start_ns = time.perf_counter_ns()
         nonce = base64.b64encode(secrets.token_bytes(16)).decode("ascii")
-        scope.setdefault("state", {})["csp_nonce"] = nonce
+        method = sanitize_log_value(scope.get("method", "GET"), 16)
         path: str = scope.get("path", "")
+        safe_path = sanitize_log_value(path, 160)
+        client_ip = resolve_client_ip_from_scope(scope)
 
+        request_id = ""
         scheme = scope.get("scheme", "http")
-        if TRUST_PROXY_HEADERS:
-            for header_key, header_val in scope.get("headers", []):
-                if header_key == b"x-forwarded-proto":
-                    forwarded = header_val.decode("latin1").split(",")[0].strip().lower()
-                    if forwarded in ("http", "https"):
-                        scheme = forwarded
-                    break
+        for header_key, header_val in scope.get("headers", []):
+            if TRUST_PROXY_HEADERS and header_key == b"x-forwarded-proto":
+                forwarded = header_val.decode("latin1").split(",")[0].strip().lower()
+                if forwarded in ("http", "https"):
+                    scheme = forwarded
+            elif TRUST_PROXY_HEADERS and header_key == b"x-request-id":
+                candidate = header_val.decode("latin1").strip()
+                if REQUEST_ID_PATTERN.match(candidate):
+                    request_id = candidate
+
+        if not request_id:
+            request_id = secrets.token_hex(6)
+
+        state_dict = scope.setdefault("state", {})
+        state_dict["csp_nonce"] = nonce
+        state_dict["request_id"] = request_id
+        req_token = REQUEST_ID_VAR.set(request_id)
+        status_code = 500
 
         csp = (
             "default-src 'self'; "
-            f"script-src 'self' 'nonce-{nonce}' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
+            f"script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' https://developer.parqet.com data:; "
             "connect-src 'self'; "
@@ -225,11 +492,14 @@ class SecurityHeadersMiddleware:
         )
 
         async def send_with_security_headers(message: Message) -> None:
+            nonlocal status_code
             if message["type"] == "http.response.start":
+                status_code = int(message.get("status", 200))
                 raw_headers: list[tuple[bytes, bytes]] = list(message.get("headers", []))
                 existing = {k.lower() for k, _ in raw_headers}
 
                 security_headers = [
+                    (b"x-request-id", request_id.encode("ascii")),
                     (b"content-security-policy", csp.encode("latin1")),
                     (b"x-content-type-options", b"nosniff"),
                     (b"x-frame-options", b"DENY"),
@@ -262,7 +532,35 @@ class SecurityHeadersMiddleware:
 
             await send(message)
 
-        await self.app(scope, receive, send_with_security_headers)
+        try:
+            await self.app(scope, receive, send_with_security_headers)
+        except Exception:
+            logger.exception(
+                "Unbehandelter Serverfehler bei %s %s (ip=%s)",
+                method,
+                safe_path,
+                client_ip,
+            )
+            raise
+        finally:
+            duration_ms = (time.perf_counter_ns() - start_ns) / 1_000_000.0
+            if path == "/health" and status_code < 400:
+                log_fn = logger.debug
+            elif status_code >= 500:
+                log_fn = logger.error
+            elif status_code >= 400:
+                log_fn = logger.warning
+            else:
+                log_fn = logger.info
+            log_fn(
+                "HTTP %s %s -> %d (%.1f ms, ip=%s)",
+                method,
+                safe_path,
+                status_code,
+                duration_ms,
+                client_ip,
+            )
+            REQUEST_ID_VAR.reset(req_token)
 
 
 def _prune_bounded_map(store: dict[str, dict[str, Any]], ttl: int) -> None:
@@ -289,6 +587,11 @@ def _check_login_rate_limit(key: str) -> None:
     else:
         failed_login_attempts.pop(key, None)
     if len(recent) >= LOGIN_RATE_MAX_FAILURES:
+        logger.warning(
+            "Anmelde-Rate-Limit ausgelöst für '%s' (%d Fehlversuche).",
+            sanitize_log_value(key, 64),
+            len(recent),
+        )
         raise HTTPException(
             status_code=429,
             detail="Zu viele fehlgeschlagene Anmeldeversuche. Bitte warten Sie einige Minuten.",
@@ -328,6 +631,12 @@ def require_admin_user(request: Request) -> dict[str, Any]:
     """Returns the authenticated Admin user or raises 403."""
     user = require_authenticated_user(request)
     if not user.get("is_admin"):
+        logger.warning(
+            "Unberechtigter Admin-Zugriffsversuch durch '%s' (id=%s, ip=%s).",
+            sanitize_log_value(user["username"]),
+            user["id"],
+            resolve_client_ip(request),
+        )
         raise HTTPException(
             status_code=403,
             detail="Administratorrechte erforderlich.",
@@ -338,7 +647,14 @@ def require_admin_user(request: Request) -> dict[str, Any]:
 def issue_user_session(request: Request, response: Response, user_id: int) -> None:
     """Creates a hashed session in SQLite and attaches the HttpOnly session cookie."""
     raw_token = secrets.token_urlsafe(32)
-    database.create_session(user_id, hash_secret(raw_token), SESSION_MAX_AGE_SECONDS)
+    ua_raw = sanitize_log_value(request.headers.get("user-agent") or "", 160)
+    database.create_session(
+        user_id,
+        hash_secret(raw_token),
+        SESSION_MAX_AGE_SECONDS,
+        ip_address=resolve_client_ip(request),
+        user_agent="" if ua_raw == "-" else ua_raw,
+    )
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=raw_token,
@@ -361,6 +677,12 @@ def verify_same_origin(request: Request) -> None:
             else ""
         ) or request.headers.get("host") or request.url.netloc
         if parsed_origin.netloc != expected_host:
+            logger.warning(
+                "CSRF-Schutz: Cross-Origin-Anfrage blockiert (origin=%s, host=%s, ip=%s).",
+                sanitize_log_value(origin, 128),
+                sanitize_log_value(expected_host, 128),
+                resolve_client_ip(request),
+            )
             raise HTTPException(status_code=403, detail="Cross-Origin-Anfrage abgelehnt.")
 
 
@@ -491,11 +813,18 @@ def render_error_page(
 
 @asynccontextmanager
 async def lifespan(app: Starlette):
+    logger.info(
+        "Starte Parqet Portfolio Dashboard v%s (db=%s, trust_proxy=%s)",
+        __version__,
+        DB_PATH,
+        TRUST_PROXY_HEADERS,
+    )
     database.init_db()
     timeout = httpx.Timeout(25.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         app.state.http_client = client
         yield
+    logger.info("Parqet Portfolio Dashboard v%s beendet.", __version__)
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -583,10 +912,29 @@ async def register_account(request: Request) -> JSONResponse:
             username, password, email=email, require_open_registration=True
         )
     except PermissionError as exc:
+        logger.warning(
+            "Registrierung abgelehnt für '%s' (ip=%s): %s",
+            sanitize_log_value(username),
+            resolve_client_ip(request),
+            exc,
+        )
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
+        logger.warning(
+            "Registrierungskonflikt für '%s' (ip=%s): %s",
+            sanitize_log_value(username),
+            resolve_client_ip(request),
+            exc,
+        )
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    logger.info(
+        "Benutzerkonto registriert: '%s' (id=%s, admin=%s, ip=%s)",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        user["is_admin"],
+        resolve_client_ip(request),
+    )
     resp = JSONResponse(
         {
             "status": "ok",
@@ -619,11 +967,22 @@ async def password_login(request: Request) -> JSONResponse:
     user = database.authenticate_password(username, password)
     if not user:
         _record_login_failure(rate_key)
+        logger.warning(
+            "Fehlgeschlagene Passwort-Anmeldung für '%s' (ip=%s).",
+            sanitize_log_value(username),
+            resolve_client_ip(request),
+        )
         raise HTTPException(
             status_code=401, detail="Ungültiger Benutzername oder falsches Passwort."
         )
 
     failed_login_attempts.pop(rate_key, None)
+    logger.info(
+        "Passwort-Anmeldung erfolgreich: '%s' (id=%s, ip=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        resolve_client_ip(request),
+    )
     resp = JSONResponse(
         {
             "status": "ok",
@@ -644,6 +1003,7 @@ async def logout(request: Request) -> Response:
     cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
     if cookie_token:
         database.delete_session(hash_secret(cookie_token))
+        logger.info("Benutzer-Sitzung abgemeldet (ip=%s).", resolve_client_ip(request))
 
     response = RedirectResponse(url="/login", status_code=303)
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
@@ -732,6 +1092,12 @@ async def passkey_register_verify(request: Request) -> JSONResponse:
             expected_rp_id=str(entry["rp_id"]),
         )
     except (ValueError, KeyError) as exc:
+        logger.warning(
+            "Passkey-Registrierung fehlgeschlagen für '%s' (id=%s): %s",
+            sanitize_log_value(user["username"]),
+            user["id"],
+            exc,
+        )
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     if database.get_passkey_by_credential_id(verified["credential_id"]):
@@ -747,6 +1113,13 @@ async def passkey_register_verify(request: Request) -> JSONResponse:
         public_key=verified["public_key"],
         sign_count=verified["sign_count"],
     )
+    logger.info(
+        "Passkey registriert für '%s' (id=%s, passkey_id=%s, name='%s').",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        saved["id"],
+        sanitize_log_value(pk_name, 64),
+    )
     return JSONResponse({"status": "ok", "passkey": saved}, status_code=201)
 
 
@@ -760,6 +1133,12 @@ async def passkey_delete(request: Request) -> JSONResponse:
     deleted = database.delete_passkey(user["id"], int(raw_id))
     if not deleted:
         raise HTTPException(status_code=404, detail="Passkey nicht gefunden.")
+    logger.info(
+        "Passkey gelöscht durch '%s' (id=%s, passkey_id=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        raw_id,
+    )
     return JSONResponse({"status": "deleted"})
 
 
@@ -825,12 +1204,21 @@ async def passkey_login_verify(request: Request) -> JSONResponse:
     cred_id = str(credential.get("id") or "")
     stored_pk = database.get_passkey_by_credential_id(cred_id)
     if not stored_pk:
+        logger.warning(
+            "Passkey-Anmeldung mit unbekannter Credential-ID abgelehnt (ip=%s).",
+            resolve_client_ip(request),
+        )
         raise HTTPException(
             status_code=401, detail="Unbekannter Passkey. Bitte registrieren Sie ihn zuerst."
         )
 
     user = database.get_user_by_id(stored_pk["user_id"])
     if not user or not user["passkey_enabled"]:
+        logger.warning(
+            "Passkey-Anmeldung abgelehnt: Passkey deaktiviert für Benutzer-ID %s (ip=%s).",
+            stored_pk["user_id"],
+            resolve_client_ip(request),
+        )
         raise HTTPException(
             status_code=403,
             detail="Passkey-Anmeldung ist für dieses Konto deaktiviert.",
@@ -849,9 +1237,23 @@ async def passkey_login_verify(request: Request) -> JSONResponse:
             stored_sign_count=stored_pk["sign_count"],
         )
     except (ValueError, KeyError) as exc:
+        logger.warning(
+            "Passkey-Signaturprüfung fehlgeschlagen für '%s' (id=%s, ip=%s): %s",
+            sanitize_log_value(user["username"]),
+            user["id"],
+            resolve_client_ip(request),
+            exc,
+        )
         raise HTTPException(status_code=401, detail=str(exc)) from exc
 
     database.update_passkey_usage(stored_pk["id"], updated_count)
+    logger.info(
+        "Passkey-Anmeldung erfolgreich: '%s' (id=%s, passkey_id=%s, ip=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        stored_pk["id"],
+        resolve_client_ip(request),
+    )
     resp = JSONResponse(
         {
             "status": "ok",
@@ -1080,6 +1482,11 @@ async def oidc_callback(request: Request) -> Response:
             expected_nonce=str(state_entry["nonce"]),
         )
     except ValueError as exc:
+        logger.warning(
+            "OIDC ID-Token-Prüfung fehlgeschlagen (ip=%s): %s",
+            resolve_client_ip(request),
+            exc,
+        )
         return render_error_page(
             "OIDC Token ungültig",
             str(exc),
@@ -1111,6 +1518,12 @@ async def oidc_callback(request: Request) -> Response:
         preferred_username=pref_user,
     )
     if not matched_user:
+        logger.warning(
+            "OIDC-Anmeldung abgelehnt: kein verknüpftes Konto (email='%s', user='%s', ip=%s).",
+            sanitize_log_value(email, 96),
+            sanitize_log_value(pref_user, 64),
+            resolve_client_ip(request),
+        )
         return render_error_page(
             "Kein verknüpftes Konto gefunden",
             "Es wurde kein lokales Benutzerkonto mit aktiviertem OIDC-Login für diese Identität gefunden.",
@@ -1120,6 +1533,12 @@ async def oidc_callback(request: Request) -> Response:
             back_label="Zurück zum Login",
         )
 
+    logger.info(
+        "OIDC-Anmeldung erfolgreich: '%s' (id=%s, ip=%s).",
+        sanitize_log_value(matched_user["username"]),
+        matched_user["id"],
+        resolve_client_ip(request),
+    )
     redirect = RedirectResponse(url="/", status_code=303)
     issue_user_session(request, redirect, matched_user["id"])
     redirect.delete_cookie(key=OIDC_STATE_COOKIE_NAME, path="/auth/oidc/callback")
@@ -1135,6 +1554,8 @@ async def get_current_user_settings(request: Request) -> JSONResponse:
     base_origin = f"{scheme}://{host}"
     sys_cfg = database.get_system_settings()
 
+    raw_cookie = request.cookies.get(SESSION_COOKIE_NAME) or ""
+    current_hash = hash_secret(raw_cookie) if raw_cookie else ""
     effective_client_id = resolve_parqet_client_id(user)
     payload: dict[str, Any] = {
         "user": {
@@ -1154,6 +1575,7 @@ async def get_current_user_settings(request: Request) -> JSONResponse:
             ),
         },
         "passkeys": database.list_user_passkeys(user["id"]),
+        "sessions": database.list_user_sessions(user["id"], current_hash),
         "detected_parqet_callback_url": resolve_parqet_redirect_uri(request, user),
         "global_oidc_enabled": sys_cfg["oidc_enabled"],
         "global_oidc_provider_name": sys_cfg["oidc_provider_name"],
@@ -1204,6 +1626,13 @@ async def update_current_user_settings(request: Request) -> JSONResponse:
         parqet_client_id=parqet_cid,
         parqet_redirect_uri=parqet_redir,
     )
+    if parqet_cid is not None or parqet_redir is not None:
+        invalidate_user_parqet_cache(user["id"])
+    logger.info(
+        "Benutzereinstellungen aktualisiert für '%s' (id=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+    )
     return JSONResponse(
         {
             "status": "ok",
@@ -1230,7 +1659,19 @@ async def change_user_password(request: Request) -> JSONResponse:
     try:
         database.update_user_password(user["id"], current_pw, new_pw)
     except PermissionError as exc:
+        logger.warning(
+            "Passwortänderung fehlgeschlagen für '%s' (id=%s, ip=%s).",
+            sanitize_log_value(user["username"]),
+            user["id"],
+            resolve_client_ip(request),
+        )
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    logger.info(
+        "Passwort geändert für '%s' (id=%s, ip=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        resolve_client_ip(request),
+    )
     return JSONResponse({"status": "ok"})
 
 
@@ -1238,12 +1679,68 @@ async def disconnect_parqet(request: Request) -> JSONResponse:
     verify_same_origin(request)
     user = require_authenticated_user(request)
     database.clear_user_parqet_tokens(user["id"])
+    invalidate_user_parqet_cache(user["id"])
+    logger.info(
+        "Parqet-Verbindung getrennt durch '%s' (id=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+    )
     return JSONResponse({"status": "disconnected"})
+
+
+async def revoke_other_user_sessions(request: Request) -> JSONResponse:
+    verify_same_origin(request)
+    user = require_authenticated_user(request)
+    raw_cookie = request.cookies.get(SESSION_COOKIE_NAME) or ""
+    keep_hash = hash_secret(raw_cookie) if raw_cookie else ""
+    revoked = database.revoke_other_sessions(user["id"], keep_hash)
+    logger.info(
+        "Andere Browser-Sitzungen widerrufen durch '%s' (id=%s, anzahl=%d).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+        revoked,
+    )
+    return JSONResponse({"status": "ok", "revoked": revoked})
+
+
+async def revoke_single_user_session(request: Request) -> JSONResponse:
+    verify_same_origin(request)
+    user = require_authenticated_user(request)
+    raw_ref = (request.path_params.get("session_ref") or "").strip().lower()
+    if not SESSION_REF_PATTERN.match(raw_ref):
+        raise HTTPException(status_code=400, detail="Ungültige Sitzungs-ID.")
+    if not database.revoke_session_by_ref(user["id"], raw_ref):
+        raise HTTPException(status_code=404, detail="Sitzung nicht gefunden.")
+    logger.info(
+        "Browser-Sitzung '%s' widerrufen durch '%s' (id=%s).",
+        raw_ref,
+        sanitize_log_value(user["username"]),
+        user["id"],
+    )
+    resp = JSONResponse({"status": "deleted"})
+    raw_cookie = request.cookies.get(SESSION_COOKIE_NAME) or ""
+    if raw_cookie and hash_secret(raw_cookie)[:16] == raw_ref:
+        resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return resp
+
+
+async def admin_get_audit_logs(request: Request) -> JSONResponse:
+    require_admin_user(request)
+    level_filter = (request.query_params.get("level") or "ALL").strip().upper()
+    limit = min(_parse_positive_int(request.query_params.get("limit"), 100), 250)
+    entries = list(reversed(AUDIT_LOG_BUFFER))
+    if level_filter == "WARNING":
+        entries = [
+            e for e in entries if e["level"] in ("WARNING", "ERROR", "CRITICAL")
+        ]
+    elif level_filter == "ERROR":
+        entries = [e for e in entries if e["level"] in ("ERROR", "CRITICAL")]
+    return JSONResponse({"logs": entries[:limit]})
 
 
 async def admin_update_settings(request: Request) -> JSONResponse:
     verify_same_origin(request)
-    require_admin_user(request)
+    admin = require_admin_user(request)
     data = await read_json_body(request)
 
     issuer = data.get("oidc_issuer_url")
@@ -1273,12 +1770,19 @@ async def admin_update_settings(request: Request) -> JSONResponse:
         oidc_client_secret=secret_arg,
         oidc_scopes=str(data["oidc_scopes"]) if "oidc_scopes" in data else None,
     )
+    logger.info(
+        "Admin '%s' (id=%s) hat Systemeinstellungen aktualisiert (allow_registration=%s, oidc_enabled=%s).",
+        sanitize_log_value(admin["username"]),
+        admin["id"],
+        updated["allow_registration"],
+        updated["oidc_enabled"],
+    )
     return JSONResponse({"status": "ok", "admin_settings": updated})
 
 
 async def admin_create_user(request: Request) -> JSONResponse:
     verify_same_origin(request)
-    require_admin_user(request)
+    admin = require_admin_user(request)
     data = await read_json_body(request)
 
     username = str(data.get("username") or "").strip()
@@ -1299,6 +1803,14 @@ async def admin_create_user(request: Request) -> JSONResponse:
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    logger.info(
+        "Admin '%s' (id=%s) hat Benutzer '%s' (id=%s, admin=%s) erstellt.",
+        sanitize_log_value(admin["username"]),
+        admin["id"],
+        sanitize_log_value(created["username"]),
+        created["id"],
+        created["is_admin"],
+    )
     return JSONResponse(
         {
             "status": "ok",
@@ -1327,6 +1839,13 @@ async def admin_delete_user(request: Request) -> JSONResponse:
         )
     if not database.delete_user(target_id):
         raise HTTPException(status_code=404, detail="Benutzer nicht gefunden.")
+    invalidate_user_parqet_cache(target_id)
+    logger.info(
+        "Admin '%s' (id=%s) hat Benutzer (id=%s) gelöscht.",
+        sanitize_log_value(admin["username"]),
+        admin["id"],
+        target_id,
+    )
     return JSONResponse({"status": "deleted"})
 
 
@@ -1476,6 +1995,12 @@ async def callback(request: Request) -> Response:
         refresh_token=str(data.get("refresh_token") or ""),
         expires_at=time.time() + float(data.get("expires_in", 3600)),
     )
+    invalidate_user_parqet_cache(user["id"])
+    logger.info(
+        "Parqet-Konto verbunden für '%s' (id=%s).",
+        sanitize_log_value(user["username"]),
+        user["id"],
+    )
 
     redirect = RedirectResponse(url="/", status_code=303)
     redirect.delete_cookie(key=OAUTH_STATE_COOKIE_NAME, path="/callback")
@@ -1550,35 +2075,96 @@ async def get_valid_parqet_token(
             refresh_token=rotated_refresh,
             expires_at=time.time() + float(data.get("expires_in", 3600)),
         )
+        logger.info(
+            "Parqet Access-Token erneuert für '%s' (id=%s).",
+            sanitize_log_value(user["username"]),
+            user["id"],
+        )
         return str(new_access)
+
+
+async def _fetch_user_portfolios_list(
+    client: httpx.AsyncClient,
+    user: dict[str, Any],
+    token: str,
+    refresh: bool = False,
+) -> tuple[Any, list[dict[str, Any]], float, bool]:
+    cached = _parqet_cache_get(user["id"], client, "portfolios", refresh=refresh)
+    if cached is not None:
+        raw_data, ts = cached
+        was_cached = True
+    else:
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        try:
+            resp = await client.get(f"{API_BASE_URL}/portfolios", headers=headers)
+        except httpx.HTTPError as exc:
+            logger.error("Parqet API Fehler (/portfolios): %s", exc)
+            raise HTTPException(
+                status_code=502, detail="Parqet API derzeit nicht erreichbar."
+            ) from exc
+
+        if resp.status_code == 401:
+            database.clear_user_parqet_tokens(user["id"])
+            invalidate_user_parqet_cache(user["id"])
+            raise HTTPException(
+                status_code=428,
+                detail="Parqet-Sitzung abgelaufen. Bitte neu verbinden.",
+            )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Parqet API Fehler (HTTP {resp.status_code}).",
+            )
+        raw_data = resp.json()
+        ts = _parqet_cache_set(user["id"], client, "portfolios", raw_data)
+        was_cached = False
+
+    if isinstance(raw_data, dict):
+        items = raw_data.get("items") or raw_data.get("portfolios") or []
+    elif isinstance(raw_data, list):
+        items = raw_data
+    else:
+        items = []
+    clean_items = [p for p in items if isinstance(p, dict)]
+    return raw_data, clean_items, ts, was_cached
+
+
+async def _resolve_target_portfolios(
+    client: httpx.AsyncClient,
+    user: dict[str, Any],
+    token: str,
+    raw_portfolio_id: str,
+    refresh: bool = False,
+) -> list[dict[str, str]]:
+    if raw_portfolio_id == "all":
+        _, items, _, _ = await _fetch_user_portfolios_list(
+            client, user, token, refresh=refresh
+        )
+        resolved: list[dict[str, str]] = []
+        for p in items:
+            pid = str(p.get("id") or "").strip()
+            if pid and SAFE_ID_PATTERN.match(pid):
+                resolved.append(
+                    {
+                        "id": pid,
+                        "safe_id": quote(pid, safe=""),
+                        "name": str(p.get("name") or pid),
+                    }
+                )
+        return resolved
+
+    safe_id = validate_resource_id(raw_portfolio_id, "Portfolio-ID")
+    return [{"id": raw_portfolio_id, "safe_id": safe_id, "name": raw_portfolio_id}]
 
 
 async def get_portfolios(request: Request) -> JSONResponse:
     user = require_authenticated_user(request)
     client = get_http_client(request)
     token = await get_valid_parqet_token(client, user)
-
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-    try:
-        resp = await client.get(f"{API_BASE_URL}/portfolios", headers=headers)
-    except httpx.HTTPError as exc:
-        logger.error("Parqet API Fehler (/portfolios): %s", exc)
-        raise HTTPException(
-            status_code=502, detail="Parqet API derzeit nicht erreichbar."
-        ) from exc
-
-    if resp.status_code == 401:
-        database.clear_user_parqet_tokens(user["id"])
-        raise HTTPException(
-            status_code=428, detail="Parqet-Sitzung abgelaufen. Bitte neu verbinden."
-        )
-    if resp.status_code != 200:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Parqet API Fehler (HTTP {resp.status_code}).",
-        )
-
-    return JSONResponse(resp.json())
+    raw_data, _, ts, was_cached = await _fetch_user_portfolios_list(
+        client, user, token, refresh=_wants_refresh(request)
+    )
+    return _json_with_cache_headers(raw_data, ts, was_cached)
 
 
 async def fetch_ytd_interest(
@@ -1608,6 +2194,8 @@ async def fetch_ytd_interest(
 
         reached_older_entries = False
         for act in activities:
+            if not isinstance(act, dict):
+                continue
             act_dt = act.get("datetime") or ""
             if not act_dt:
                 continue
@@ -1661,11 +2249,46 @@ def extract_holding_value(holding: dict) -> float:
 async def get_portfolio_details(request: Request) -> JSONResponse:
     user = require_authenticated_user(request)
     raw_portfolio_id = request.path_params["portfolio_id"]
-    safe_portfolio_id = validate_resource_id(raw_portfolio_id, "Portfolio-ID")
+    if raw_portfolio_id != "all":
+        validate_resource_id(raw_portfolio_id, "Portfolio-ID")
 
     client = get_http_client(request)
-    token = await get_valid_parqet_token(client, user)
+    refresh = _wants_refresh(request)
+    cache_key = f"details:{raw_portfolio_id}"
+    cached = _parqet_cache_get(user["id"], client, cache_key, refresh=refresh)
+    if cached is not None:
+        return _json_with_cache_headers(cached[0], cached[1], True)
 
+    token = await get_valid_parqet_token(client, user)
+    targets = await _resolve_target_portfolios(
+        client, user, token, raw_portfolio_id, refresh=refresh
+    )
+    if not targets:
+        empty_payload = {
+            "valuation": 0.0,
+            "cash_value": 0.0,
+            "securities_value": 0.0,
+            "total_purchase_value": 0.0,
+            "is_aggregated": raw_portfolio_id == "all",
+            "portfolio_count": 0,
+            "unrealizedGains": {"total": 0.0, "details": []},
+            "dividends_ytd": {},
+            "ytd_performance": {
+                "kpis": {},
+                "gross_profit": 0.0,
+                "dividends_gainGross": 0.0,
+                "interest_gainGross": 0.0,
+                "total_fees": 0.0,
+                "total_taxes": 0.0,
+                "net_profit": 0.0,
+            },
+            "performance_raw": {},
+            "holdings": [],
+        }
+        ts = _parqet_cache_set(user["id"], client, cache_key, empty_payload)
+        return _json_with_cache_headers(empty_payload, ts, False)
+
+    target_ids = [t["id"] for t in targets]
     perf_url = f"{API_BASE_URL}/performance"
     post_headers = {
         "Authorization": f"Bearer {token}",
@@ -1673,13 +2296,13 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
         "Content-Type": "application/json",
     }
     max_payload = {
-        "portfolioIds": [raw_portfolio_id],
+        "portfolioIds": target_ids,
         "interval": {"type": "relative", "value": "max"},
         "currency": "EUR",
         "filter": {},
     }
     ytd_payload = {
-        "portfolioIds": [raw_portfolio_id],
+        "portfolioIds": target_ids,
         "interval": {"type": "relative", "value": "ytd"},
         "currency": "EUR",
         "filter": {},
@@ -1698,6 +2321,7 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
 
     if max_resp.status_code == 401 or ytd_resp.status_code == 401:
         database.clear_user_parqet_tokens(user["id"])
+        invalidate_user_parqet_cache(user["id"])
         raise HTTPException(
             status_code=428, detail="Parqet-Sitzung abgelaufen. Bitte neu verbinden."
         )
@@ -1710,9 +2334,13 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
         (ytd_perf_data.get("interval") or {}).get("start")
         or f"{time.gmtime().tm_year}-01-01"
     )
-    ytd_interest_gain_gross = await fetch_ytd_interest(
-        client, token, safe_portfolio_id, ytd_start_date
+    interest_parts = await asyncio.gather(
+        *(
+            fetch_ytd_interest(client, token, t["safe_id"], ytd_start_date)
+            for t in targets
+        )
     )
+    ytd_interest_gain_gross = float(sum(interest_parts))
 
     ytd_dividends_gain_gross = float(
         ((ytd_kpis.get("dividends") or {}).get("inInterval") or {}).get("gainGross") or 0.0
@@ -1741,30 +2369,84 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
     )
     ytd_net_profit = ytd_gross_profit - ytd_total_fees - ytd_total_taxes
 
-    holdings_list = perf_data.get("holdings") or []
+    holdings_list = list(perf_data.get("holdings") or [])
     if not holdings_list:
-        holdings_url = f"{API_BASE_URL}/portfolios/{safe_portfolio_id}/holdings"
-        holdings_resp = await client.get(
-            holdings_url,
-            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-        )
-        if holdings_resp.status_code == 200:
-            h_data = holdings_resp.json()
-            if isinstance(h_data, dict):
-                holdings_list = h_data.get("items") or h_data.get("holdings") or []
-            elif isinstance(h_data, list):
-                holdings_list = h_data
+        for t in targets:
+            holdings_url = f"{API_BASE_URL}/portfolios/{t['safe_id']}/holdings"
+            holdings_resp = await client.get(
+                holdings_url,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            )
+            if holdings_resp.status_code == 200:
+                h_data = holdings_resp.json()
+                fetched_items = (
+                    (h_data.get("items") or h_data.get("holdings") or [])
+                    if isinstance(h_data, dict)
+                    else (h_data if isinstance(h_data, list) else [])
+                )
+                for item in fetched_items:
+                    if isinstance(item, dict):
+                        item.setdefault("portfolio_id", t["id"])
+                        holdings_list.append(item)
+
+    cash_value = 0.0
+    securities_value = 0.0
+    total_purchase_value = 0.0
 
     for h in holdings_list:
-        pos = h.get("position")
-        name_lower = extract_asset_name(h).strip().lower()
-        asset_type = (h.get("asset") or {}).get("type") if isinstance(h.get("asset"), dict) else None
-        if isinstance(pos, dict) and name_lower != "verrechnungskonto" and asset_type != "cash":
-            current_value = float(pos.get("currentValue") or 0.0)
-            purchase_value = float(pos.get("purchaseValue") or 0.0)
-            h["unrealized_gain"] = current_value - purchase_value
+        pos = h.get("position") if isinstance(h.get("position"), dict) else {}
+        quote_obj = h.get("quote") if isinstance(h.get("quote"), dict) else {}
+        asset_obj = h.get("asset") if isinstance(h.get("asset"), dict) else {}
+        raw_name = extract_asset_name(h)
+        name_lower = raw_name.strip().lower()
+        asset_type = asset_obj.get("type")
+
+        shares = float(pos.get("shares") or h.get("shares") or h.get("amount") or 0.0)
+        current_price = float(
+            pos.get("currentPrice") or quote_obj.get("price") or h.get("price") or 0.0
+        )
+        current_value = extract_holding_value(h)
+        purchase_value = float(pos.get("purchaseValue") or h.get("purchaseValue") or 0.0)
+        purchase_price = float(
+            pos.get("purchasePrice")
+            or (purchase_value / shares if shares > 0 and purchase_value > 0 else 0.0)
+        )
+
+        is_cash = name_lower == "verrechnungskonto" or asset_type == "cash"
+        if isinstance(h.get("position"), dict) and not is_cash:
+            p_cur = float(pos.get("currentValue") or 0.0)
+            h["unrealized_gain"] = p_cur - purchase_value
         else:
             h["unrealized_gain"] = 0.0
+
+        h["extracted_name"] = raw_name or "Unbekanntes Asset"
+        h["isin"] = str(
+            asset_obj.get("isin") or h.get("isin") or asset_obj.get("identifier") or ""
+        )
+        h["symbol"] = str(
+            asset_obj.get("symbol") or asset_obj.get("ticker") or h.get("symbol") or ""
+        )
+        h["wkn"] = str(asset_obj.get("wkn") or h.get("wkn") or "")
+        h["shares_num"] = shares
+        h["current_price_num"] = current_price
+        h["current_value_num"] = current_value
+        h["purchase_value_num"] = purchase_value
+        h["purchase_price_num"] = purchase_price
+        h["unrealized_return_pct"] = (
+            ((float(h["unrealized_gain"]) / purchase_value) * 100.0)
+            if purchase_value > 0 and not is_cash
+            else 0.0
+        )
+        if len(targets) == 1:
+            h.setdefault("portfolio_id", targets[0]["id"])
+
+        if name_lower == "asset":
+            continue
+        if is_cash:
+            cash_value += current_value
+        else:
+            securities_value += current_value
+            total_purchase_value += purchase_value
 
     unrealized_total = sum(float(h.get("unrealized_gain") or 0.0) for h in holdings_list)
 
@@ -1788,19 +2470,6 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
 
     dividends_details_ytd = (ytd_kpis.get("dividends") or {}).get("inInterval") or {}
 
-    cash_value = 0.0
-    securities_value = 0.0
-    for h in holdings_list:
-        raw_name = extract_asset_name(h).strip().lower()
-        if raw_name == "asset":
-            continue
-        value = extract_holding_value(h)
-        asset_obj = h.get("asset") if isinstance(h.get("asset"), dict) else {}
-        if raw_name == "verrechnungskonto" or asset_obj.get("type") == "cash":
-            cash_value += value
-        else:
-            securities_value += value
-
     valuation_val = 0.0
     raw_val = perf_data.get("valuation")
     if isinstance(raw_val, (int, float)):
@@ -1816,29 +2485,224 @@ async def get_portfolio_details(request: Request) -> JSONResponse:
     if not valuation_val:
         valuation_val = cash_value + securities_value
 
-    return JSONResponse(
-        {
-            "valuation": valuation_val,
-            "cash_value": cash_value,
-            "securities_value": securities_value,
-            "unrealizedGains": {
-                "total": unrealized_total,
-                "details": unrealized_details,
-            },
-            "dividends_ytd": dividends_details_ytd,
-            "ytd_performance": {
-                "kpis": ytd_kpis,
-                "gross_profit": ytd_gross_profit,
-                "dividends_gainGross": ytd_dividends_gain_gross,
-                "interest_gainGross": ytd_interest_gain_gross,
-                "total_fees": ytd_total_fees,
-                "total_taxes": ytd_total_taxes,
-                "net_profit": ytd_net_profit,
-            },
-            "performance_raw": perf_data,
-            "holdings": holdings_list,
-        }
+    weight_denom = securities_value if securities_value > 0 else valuation_val
+    for h in holdings_list:
+        val = float(h.get("current_value_num") or 0.0)
+        h["weight_pct"] = (
+            round((val / weight_denom) * 100.0, 2) if weight_denom > 0 else 0.0
+        )
+
+    result_payload = {
+        "valuation": valuation_val,
+        "cash_value": cash_value,
+        "securities_value": securities_value,
+        "total_purchase_value": total_purchase_value,
+        "is_aggregated": raw_portfolio_id == "all",
+        "portfolio_count": len(targets),
+        "unrealizedGains": {
+            "total": unrealized_total,
+            "details": unrealized_details,
+        },
+        "dividends_ytd": dividends_details_ytd,
+        "ytd_performance": {
+            "kpis": ytd_kpis,
+            "gross_profit": ytd_gross_profit,
+            "dividends_gainGross": ytd_dividends_gain_gross,
+            "interest_gainGross": ytd_interest_gain_gross,
+            "total_fees": ytd_total_fees,
+            "total_taxes": ytd_total_taxes,
+            "net_profit": ytd_net_profit,
+        },
+        "performance_raw": perf_data,
+        "holdings": holdings_list,
+    }
+    ts = _parqet_cache_set(user["id"], client, cache_key, result_payload)
+    return _json_with_cache_headers(result_payload, ts, False)
+
+
+async def get_portfolio_activities(request: Request) -> JSONResponse:
+    """Fetches portfolio-wide (or aggregated 'all') activities and builds a dividend/interest calendar."""
+    user = require_authenticated_user(request)
+    raw_portfolio_id = request.path_params["portfolio_id"]
+    if raw_portfolio_id != "all":
+        validate_resource_id(raw_portfolio_id, "Portfolio-ID")
+
+    client = get_http_client(request)
+    refresh = _wants_refresh(request)
+    cache_key = f"portfolio_activities:{raw_portfolio_id}"
+    cached = _parqet_cache_get(user["id"], client, cache_key, refresh=refresh)
+    if cached is not None:
+        return _json_with_cache_headers(cached[0], cached[1], True)
+
+    token = await get_valid_parqet_token(client, user)
+    targets = await _resolve_target_portfolios(
+        client, user, token, raw_portfolio_id, refresh=refresh
     )
+
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    normalized: list[dict[str, Any]] = []
+
+    for target in targets:
+        cursor: str | None = None
+        for _ in range(25):
+            params: dict[str, str] = {"limit": "500"}
+            if cursor:
+                params["cursor"] = cursor
+            url = f"{API_BASE_URL}/portfolios/{target['safe_id']}/activities?{urlencode(params)}"
+            try:
+                resp = await client.get(url, headers=headers)
+            except httpx.HTTPError as exc:
+                logger.error("Parqet API Fehler (/activities): %s", exc)
+                raise HTTPException(
+                    status_code=502, detail="Parqet API derzeit nicht erreichbar."
+                ) from exc
+
+            if resp.status_code == 401:
+                database.clear_user_parqet_tokens(user["id"])
+                invalidate_user_parqet_cache(user["id"])
+                raise HTTPException(
+                    status_code=428,
+                    detail="Parqet-Sitzung abgelaufen. Bitte neu verbinden.",
+                )
+            if resp.status_code != 200:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Parqet API Fehler beim Abrufen der Aktivitäten (HTTP {resp.status_code}).",
+                )
+
+            data = resp.json()
+            raw_acts = data.get("activities") or []
+            for act in raw_acts:
+                if not isinstance(act, dict):
+                    continue
+                asset_obj = (
+                    act.get("asset") if isinstance(act.get("asset"), dict) else {}
+                )
+                act_type = str(act.get("type") or "unknown")
+                shares = float(act.get("shares") or 0.0)
+                price = float(act.get("price") or 0.0)
+                tax = float(act.get("tax") or act.get("taxes") or 0.0)
+                fee = float(act.get("fee") or act.get("fees") or 0.0)
+                gross = float(act.get("amount") or (shares * price) or 0.0)
+                net = float(
+                    act["amountNet"]
+                    if act.get("amountNet") is not None
+                    else (
+                        gross - tax
+                        if act_type in ("dividend", "interest")
+                        else gross + fee + tax
+                    )
+                )
+                default_label = (
+                    "Zinsen / Cash" if act_type == "interest" else "Transaktion"
+                )
+                asset_name = str(
+                    asset_obj.get("name")
+                    or act.get("assetName")
+                    or act.get("holdingName")
+                    or default_label
+                )
+                isin = str(
+                    asset_obj.get("isin")
+                    or act.get("isin")
+                    or asset_obj.get("identifier")
+                    or ""
+                )
+                dt = str(act.get("datetime") or act.get("date") or "")
+                normalized.append(
+                    {
+                        "id": str(act.get("id") or ""),
+                        "datetime": dt,
+                        "type": act_type,
+                        "asset_name": asset_name,
+                        "isin": isin,
+                        "holding_id": str(act.get("holdingId") or ""),
+                        "portfolio_id": target["id"],
+                        "portfolio_name": target["name"],
+                        "shares": shares,
+                        "price": price,
+                        "amount_gross": gross,
+                        "amount_net": net,
+                        "tax": tax,
+                        "fee": fee,
+                    }
+                )
+            cursor = data.get("cursor")
+            if not cursor or not raw_acts:
+                break
+
+    normalized.sort(key=lambda a: a["datetime"], reverse=True)
+
+    monthly: dict[str, dict[str, float]] = {}
+    yearly: dict[str, dict[str, float]] = {}
+    payer_totals: dict[str, float] = {}
+    ttm_cutoff = time.strftime(
+        "%Y-%m-%d", time.gmtime(time.time() - 365 * 24 * 3600)
+    )
+    ttm_gross = 0.0
+    ttm_net = 0.0
+    all_time_gross = 0.0
+    all_time_net = 0.0
+
+    for item in normalized:
+        atype = item["type"]
+        if atype not in ("dividend", "interest"):
+            continue
+        dt_str = item["datetime"]
+        gross_val = float(item["amount_gross"])
+        net_val = float(item["amount_net"])
+        tax_val = float(item["tax"])
+
+        all_time_gross += gross_val
+        all_time_net += net_val
+        if dt_str[:10] >= ttm_cutoff:
+            ttm_gross += gross_val
+            ttm_net += net_val
+
+        if len(dt_str) >= 7:
+            ym = dt_str[:7]
+            yr = dt_str[:4]
+            m_bucket = monthly.setdefault(
+                ym, {"dividends": 0.0, "interest": 0.0, "taxes": 0.0, "net": 0.0}
+            )
+            y_bucket = yearly.setdefault(
+                yr, {"dividends": 0.0, "interest": 0.0, "total": 0.0, "net": 0.0}
+            )
+            if atype == "dividend":
+                m_bucket["dividends"] += gross_val
+                y_bucket["dividends"] += gross_val
+            else:
+                m_bucket["interest"] += gross_val
+                y_bucket["interest"] += gross_val
+            m_bucket["taxes"] += tax_val
+            m_bucket["net"] += net_val
+            y_bucket["total"] += gross_val
+            y_bucket["net"] += net_val
+
+        payer_name = item["asset_name"]
+        payer_totals[payer_name] = payer_totals.get(payer_name, 0.0) + gross_val
+
+    top_payers = [
+        {"name": k, "total": round(v, 2)}
+        for k, v in sorted(payer_totals.items(), key=lambda kv: kv[1], reverse=True)[
+            :10
+        ]
+    ]
+
+    payload = {
+        "activities": normalized,
+        "dividend_calendar": {
+            "monthly": dict(sorted(monthly.items())),
+            "yearly": dict(sorted(yearly.items())),
+            "ttm_gross": round(ttm_gross, 2),
+            "ttm_net": round(ttm_net, 2),
+            "all_time_gross": round(all_time_gross, 2),
+            "all_time_net": round(all_time_net, 2),
+            "top_payers": top_payers,
+        },
+    }
+    ts = _parqet_cache_set(user["id"], client, cache_key, payload)
+    return _json_with_cache_headers(payload, ts, False)
 
 
 async def get_holding_activities(request: Request) -> JSONResponse:
@@ -1892,10 +2756,11 @@ async def get_holding_activities(request: Request) -> JSONResponse:
 
 
 async def get_portfolio_performance(request: Request) -> JSONResponse:
-    """Fetches the historical performance series for a portfolio and interval."""
+    """Fetches the historical performance series for a portfolio (or 'all') and interval."""
     user = require_authenticated_user(request)
     raw_portfolio_id = request.path_params["portfolio_id"]
-    validate_resource_id(raw_portfolio_id, "Portfolio-ID")
+    if raw_portfolio_id != "all":
+        validate_resource_id(raw_portfolio_id, "Portfolio-ID")
 
     interval = request.query_params.get("interval", "max")
     if interval not in INTERVAL_MAP:
@@ -1903,7 +2768,20 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
     api_interval = INTERVAL_MAP[interval]
 
     client = get_http_client(request)
+    refresh = _wants_refresh(request)
+    cache_key = f"perf:{raw_portfolio_id}:{interval}"
+    cached = _parqet_cache_get(user["id"], client, cache_key, refresh=refresh)
+    if cached is not None:
+        return _json_with_cache_headers(cached[0], cached[1], True)
+
     token = await get_valid_parqet_token(client, user)
+    targets = await _resolve_target_portfolios(
+        client, user, token, raw_portfolio_id, refresh=refresh
+    )
+    if not targets:
+        empty_perf = {"charts": [], "performance": {}}
+        ts = _parqet_cache_set(user["id"], client, cache_key, empty_perf)
+        return _json_with_cache_headers(empty_perf, ts, False)
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -1911,7 +2789,7 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
         "Content-Type": "application/json",
     }
     payload = {
-        "portfolioIds": [raw_portfolio_id],
+        "portfolioIds": [t["id"] for t in targets],
         "interval": {"type": "relative", "value": api_interval},
     }
 
@@ -1927,6 +2805,7 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
 
     if resp.status_code == 401:
         database.clear_user_parqet_tokens(user["id"])
+        invalidate_user_parqet_cache(user["id"])
         raise HTTPException(
             status_code=428, detail="Parqet-Sitzung abgelaufen. Bitte neu verbinden."
         )
@@ -1936,7 +2815,9 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
             detail=f"Parqet API Fehler (HTTP {resp.status_code}).",
         )
 
-    return JSONResponse(resp.json())
+    perf_json = resp.json()
+    ts = _parqet_cache_set(user["id"], client, cache_key, perf_json)
+    return _json_with_cache_headers(perf_json, ts, False)
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> Response:
@@ -1999,10 +2880,21 @@ routes = [
     Route("/api/user/me", endpoint=get_current_user_settings, methods=["GET"]),
     Route("/api/user/settings", endpoint=update_current_user_settings, methods=["PUT"]),
     Route("/api/user/password", endpoint=change_user_password, methods=["POST"]),
+    Route(
+        "/api/user/sessions/revoke-others",
+        endpoint=revoke_other_user_sessions,
+        methods=["POST"],
+    ),
+    Route(
+        "/api/user/sessions/{session_ref}",
+        endpoint=revoke_single_user_session,
+        methods=["DELETE"],
+    ),
     Route("/api/parqet/disconnect", endpoint=disconnect_parqet, methods=["POST"]),
     Route("/api/admin/settings", endpoint=admin_update_settings, methods=["PUT"]),
     Route("/api/admin/users", endpoint=admin_create_user, methods=["POST"]),
     Route("/api/admin/users/{user_id}", endpoint=admin_delete_user, methods=["DELETE"]),
+    Route("/api/admin/logs", endpoint=admin_get_audit_logs, methods=["GET"]),
     # Parqet Connect OAuth & Portfolio Analytics
     Route("/parqet/connect", endpoint=parqet_connect, methods=["GET"]),
     Route("/callback", endpoint=callback, methods=["GET"]),
@@ -2010,6 +2902,11 @@ routes = [
     Route(
         "/api/portfolio/{portfolio_id}",
         endpoint=get_portfolio_details,
+        methods=["GET"],
+    ),
+    Route(
+        "/api/portfolio/{portfolio_id}/activities",
+        endpoint=get_portfolio_activities,
         methods=["GET"],
     ),
     Route(

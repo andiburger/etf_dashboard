@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Multi-Portfolio Aggregation (`Alle Portfolios`):** Combined net worth, cash, holdings, historical performance, dividends, and activities across all user portfolios (`GET /api/portfolio/all`) with a quick header portfolio switcher and URL hash/browser history routing.
+- **Dividend & Cashflow Calendar (`💰 Dividenden & Cashflow`):** Monthly stacked dividend & interest Chart.js calendar with year filters, trailing-12-month (TTM) passive income & average monthly cashflow KPIs, yearly summaries, and Top Dividend Payers leaderboard.
+- **Portfolio-Wide Activity Explorer & CSV Export (`📜 Aktivitäten & Export`):** Searchable, filterable transaction feed (*Käufe, Verkäufe, Dividenden, Zinsen*) plus one-click CSV exports for both holdings and activities.
+- **Enriched Interactive Holdings Table & Upgraded Charts:**
+  - Sortable, searchable, type-filterable holdings table with ISIN/Ticker sub-labels, buy-in / purchase value, unrealized gain (`€` & `%`), and visual portfolio weight bars.
+  - Performance chart toggle between **`€ Wert`** (with dashed **Investiertes Kapital** baseline) and **`% Rendite`**, interval delta badges, cash-inclusive allocation doughnut chart, and horizontal Top-10 holdings bar chart.
+- **Privacy / Discreet Mode (`🙈 Privat`):** One-click header toggle (persisted in `localStorage`) that blurs sensitive monetary & share figures across cards, tables, and charts.
+- **Structured Logging, Active Session Manager & Admin Audit Log Viewer:**
+  - Configurable `LOG_LEVEL`, `LOG_FORMAT` (`text` or UTC `json`), optional `LOG_FILE` (`RotatingFileHandler`, `0600`), `X-Request-ID` request correlation, CRLF log-injection sanitization, and query-free HTTP access & security audit logging.
+  - Per-user active session inspection & revocation (**Settings → Sicherheit & Sitzungen**) and live Admin audit log viewer (**Settings → Administration & Logs**, `GET /api/admin/logs`).
+- **60-Second Per-User Upstream Response Cache:** Fast cached navigation (`X-Cache-Hit`, `X-Fetched-At`, live `Stand: HH:MM:SS` header indicator) with instant `?refresh=1` bypass on **🔄 Aktualisieren**.
+
+### Changed & Fixed
+- **Stable Zero-Jump Settings Modal & Self-Hosted CSS:** Anchored the Settings modal height (`42rem` clamped to `calc(100dvh - 2rem)` with `scrollbar-gutter: stable`) so switching tabs never shifts the modal vertically or horizontally; added destructive-action confirmation dialogs, one-click callback URL copy buttons, password `👁` toggles, and replaced runtime `cdn.tailwindcss.com` JIT with self-hosted CSS and a tighter CSP.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

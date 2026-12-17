@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -18,6 +19,8 @@ import time
 from typing import Any, Iterator
 
 from auth_crypto import decrypt_secret, encrypt_secret, hash_password, verify_password
+
+logger = logging.getLogger("etf_dashboard.db")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS users (
@@ -41,7 +44,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at REAL NOT NULL,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    last_seen_at REAL NOT NULL DEFAULT 0.0,
+    ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS passkeys (
@@ -88,6 +94,19 @@ class Database:
         try:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA_SQL)
+            session_cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
+            }
+            for col_name, col_ddl in (
+                ("last_seen_at", "REAL NOT NULL DEFAULT 0.0"),
+                ("ip_address", "TEXT NOT NULL DEFAULT ''"),
+                ("user_agent", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if col_name not in session_cols:
+                    conn.execute(
+                        f"ALTER TABLE sessions ADD COLUMN {col_name} {col_ddl}"
+                    )
             defaults = {
                 "allow_registration": "true",
                 "oidc_enabled": "false",
@@ -105,6 +124,7 @@ class Database:
                 )
             conn.execute("COMMIT")
             self._initialized = True
+            logger.debug("SQLite-Datenbank initialisiert (%s).", self.db_path)
         finally:
             conn.close()
 
@@ -133,6 +153,9 @@ class Database:
         try:
             return decrypt_secret(enc_val, self.master_key)
         except ValueError:
+            logger.warning(
+                "Entschlüsselung eines gespeicherten Geheimnisses fehlgeschlagen (Master-Key geändert oder ungültig)."
+            )
             return ""
 
     def _row_to_user(self, row: sqlite3.Row) -> dict[str, Any]:
@@ -497,15 +520,34 @@ class Database:
 
     # --- Browser Sessions ---
 
-    def create_session(self, user_id: int, token_hash: str, ttl_seconds: int) -> None:
+    def create_session(
+        self,
+        user_id: int,
+        token_hash: str,
+        ttl_seconds: int,
+        ip_address: str = "",
+        user_agent: str = "",
+    ) -> None:
         self._ensure_ready()
         now = time.time()
         conn = self._connect()
         try:
             conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
             conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
-                (token_hash, user_id, now + ttl_seconds, now),
+                """
+                INSERT INTO sessions (
+                    token_hash, user_id, expires_at, created_at, last_seen_at, ip_address, user_agent
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    token_hash,
+                    user_id,
+                    now + ttl_seconds,
+                    now,
+                    now,
+                    ip_address.strip()[:64],
+                    user_agent.strip()[:180],
+                ),
             )
         finally:
             conn.close()
@@ -524,7 +566,72 @@ class Database:
                 """,
                 (token_hash, now),
             ).fetchone()
-            return self._row_to_user(row) if row else None
+            if row:
+                conn.execute(
+                    "UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?",
+                    (now, token_hash),
+                )
+                return self._row_to_user(row)
+            return None
+        finally:
+            conn.close()
+
+    def list_user_sessions(
+        self, user_id: int, current_token_hash: str = ""
+    ) -> list[dict[str, Any]]:
+        self._ensure_ready()
+        now = time.time()
+        conn = self._connect()
+        try:
+            conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
+            rows = conn.execute(
+                """
+                SELECT token_hash, expires_at, created_at, last_seen_at, ip_address, user_agent
+                FROM sessions
+                WHERE user_id = ?
+                ORDER BY last_seen_at DESC, created_at DESC
+                """,
+                (user_id,),
+            ).fetchall()
+            return [
+                {
+                    "session_ref": str(r["token_hash"])[:16],
+                    "ip_address": str(r["ip_address"] or "unbekannt"),
+                    "user_agent": str(r["user_agent"] or ""),
+                    "created_at": float(r["created_at"]),
+                    "last_seen_at": float(r["last_seen_at"] or r["created_at"]),
+                    "expires_at": float(r["expires_at"]),
+                    "is_current": bool(
+                        current_token_hash
+                        and str(r["token_hash"]) == current_token_hash
+                    ),
+                }
+                for r in rows
+            ]
+        finally:
+            conn.close()
+
+    def revoke_other_sessions(self, user_id: int, keep_token_hash: str) -> int:
+        self._ensure_ready()
+        conn = self._connect()
+        try:
+            cur = conn.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                (user_id, keep_token_hash),
+            )
+            return int(cur.rowcount)
+        finally:
+            conn.close()
+
+    def revoke_session_by_ref(self, user_id: int, session_ref: str) -> bool:
+        self._ensure_ready()
+        conn = self._connect()
+        try:
+            cur = conn.execute(
+                "DELETE FROM sessions WHERE user_id = ? AND substr(token_hash, 1, 16) = ?",
+                (user_id, session_ref),
+            )
+            return cur.rowcount > 0
         finally:
             conn.close()
 

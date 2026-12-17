@@ -37,7 +37,8 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
         validator.feed(index_html)
         self.assertEqual(validator.inline_event_handlers, [])
         self.assertEqual(validator.scripts_without_nonce, [])
-        self.assertGreaterEqual(validator.script_count, 4)
+        self.assertGreaterEqual(validator.script_count, 3)
+        self.assertNotIn("cdn.tailwindcss.com", index_html)
 
     def test_login_template_clean_and_strict_csp_nonce(self) -> None:
         login_html = (ROOT_DIR / "templates" / "login.html").read_text(encoding="utf-8")
@@ -69,6 +70,7 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
         self.assertIn("USER 10001:10001", dockerfile)
         self.assertIn('VOLUME ["/app/data"]', dockerfile)
         self.assertIn("--no-server-header", dockerfile)
+        self.assertIn("--no-access-log", dockerfile)
         self.assertIn("HEALTHCHECK", dockerfile)
 
     def test_ignore_files_protect_secrets_and_token_data(self) -> None:

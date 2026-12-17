@@ -11,6 +11,8 @@ A sleek, self-hosted, multi-user dashboard for visualizing and analyzing Parqet 
 
 ## ✨ Features
 
+- **Multi-Portfolio Analytics, Dividend Calendar & CSV Exports:**
+  - Combine all depots into a unified **Alle Portfolios** net-worth view, switch between **`€ Wert` + Investiertes Kapital** and **`% Rendite`**, explore the monthly **Dividenden- & Zins-Kalender**, filter/export holdings & transactions as **CSV**, and toggle **🙈 Privacy Mode** anytime.
 - **Multi-User Accounts & Initial Admin Setup:**
   - The first user created automatically becomes **Administrator** and disables open self-registration.
   - Administrators can create/remove users or re-enable open registration anytime under **⚙️ Einstellungen → Administration**.
@@ -30,7 +32,7 @@ A sleek, self-hosted, multi-user dashboard for visualizing and analyzing Parqet 
 - **Backend:** Python 3.13, **Starlette** (ASGI), **Uvicorn**, built-in **SQLite** (`WAL` mode)
 - **Authentication & Crypto:** Pure-Python stdlib WebAuthn (`ES256`/`RS256`), OIDC (`PKCE` + `JWKS`), `PBKDF2-HMAC-SHA256`, Encrypt-then-MAC AEAD
 - **HTTP Client:** Async **`httpx`**
-- **Frontend:** Vanilla JavaScript, HTML5, **Tailwind CSS**, **Chart.js 4**
+- **Frontend:** Vanilla JavaScript, HTML5, Self-Hosted Modern CSS, **Chart.js 4**
 
 ## 🚀 Quick Start (Docker Compose)
 
@@ -62,6 +64,16 @@ A sleek, self-hosted, multi-user dashboard for visualizing and analyzing Parqet 
 0 4 * * * cd /path/to/etf_dashboard && docker compose pull -q && docker compose up -d --remove-orphans
 ```
 
+## 📋 Logging & Security Audit Trail
+
+Every request receives a correlation `X-Request-ID` header and sanitized, query-string-free access + security audit logging (covering sign-ups, password/Passkey/OIDC logins, rate-limit lockouts, CSRF blocks, admin actions, and Parqet token lifecycle without ever logging secrets or OAuth codes). Configure via `.env`:
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` (`/health` probes log at `DEBUG`) |
+| `LOG_FORMAT` | `text` | `text` (human-readable) or `json` (UTC JSON Lines for Loki / Promtail / Docker collectors) |
+| `LOG_FILE` | *(empty)* | Optional rotating file path (e.g. `/app/data/dashboard.log`, `0600`, 5 MiB × 3 backups) |
+
 ## 🧪 Development & Testing (>99% Coverage)
 
 ```bash
@@ -78,7 +90,7 @@ uvicorn app:app --host 0.0.0.0 --port 4444 --reload
 
 ## 🏷️ Releases & Versioning
 
-Tracked in [`VERSION`](./VERSION) and [`CHANGELOG.md`](./CHANGELOG.md), and exposed via `GET /health` (`{"status": "ok", "version": "1.1.0"}`).
+Tracked in [`VERSION`](./VERSION) and [`CHANGELOG.md`](./CHANGELOG.md), and exposed via `GET /health` (`{"status": "ok", "version": "1.2.0"}`).
 Trigger a new release either via **GitHub Actions → Build Docker Image & Publish Release → Run workflow** (`patch` / `minor` / `major`) or by pushing a `v*.*.*` git tag.
 
 ## 🔒 Security

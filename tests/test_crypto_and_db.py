@@ -635,6 +635,39 @@ class DatabaseLayerTests(unittest.TestCase):
             db.update_system_settings(oidc_client_secret="")
             self.assertFalse(db.get_system_settings()["oidc_has_client_secret"])
 
+            # Session metadata, listing, single-ref revocation & revoke-others
+            h1 = hashlib.sha256(b"sess-1").hexdigest()
+            h2 = hashlib.sha256(b"sess-2").hexdigest()
+            h3 = hashlib.sha256(b"sess-3").hexdigest()
+            db.create_session(
+                admin["id"], h1, 3600, ip_address="192.0.2.1", user_agent="Safari macOS"
+            )
+            db.create_session(
+                admin["id"], h2, 3600, ip_address="192.0.2.2", user_agent="Firefox Linux"
+            )
+            db.create_session(
+                admin["id"], h3, 3600, ip_address="192.0.2.3", user_agent="Chrome iOS"
+            )
+            sessions = db.list_user_sessions(admin["id"], current_token_hash=h1)
+            self.assertEqual(len(sessions), 3)
+            self.assertTrue(any(s["is_current"] for s in sessions))
+            self.assertTrue(db.revoke_session_by_ref(admin["id"], h2[:16]))
+            self.assertFalse(db.revoke_session_by_ref(admin["id"], h2[:16]))
+            self.assertEqual(db.revoke_other_sessions(admin["id"], h1), 1)
+            self.assertEqual(len(db.list_user_sessions(admin["id"], h1)), 1)
+
+            # Legacy 4-column sessions table migration in init_db()
+            legacy_path = Path(tmp) / "legacy.db"
+            lconn = sqlite3.connect(str(legacy_path))
+            lconn.execute(
+                "CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at REAL NOT NULL, created_at REAL NOT NULL)"
+            )
+            lconn.commit()
+            lconn.close()
+            legacy_db = Database(legacy_path, key)
+            legacy_db.init_db()
+            self.assertEqual(legacy_db.list_user_sessions(1), [])
+
 
 if __name__ == "__main__":
     unittest.main()

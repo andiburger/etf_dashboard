@@ -113,6 +113,30 @@
         input:focus {
             border-color: #2dd4bf;
         }
+        .pw-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .pw-wrap input {
+            padding-right: 2.75rem;
+        }
+        .pw-toggle {
+            position: absolute;
+            right: 0.5rem;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            padding: 0.35rem 0.45rem;
+            border-radius: 0.45rem;
+            cursor: pointer;
+            font-size: 0.85rem;
+            line-height: 1;
+        }
+        .pw-toggle:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.06);
+        }
         .btn-primary {
             width: 100%;
             padding: 0.8rem 1.2rem;
@@ -203,12 +227,12 @@
             <button type="button" id="tab-register" class="tab-btn">Registrieren</button>
         </div>
 
-        <div id="alert-box" class="alert alert-error"></div>
+        <div id="alert-box" class="alert alert-error" role="alert" aria-live="polite"></div>
 
         <form id="auth-form">
             <div class="field">
                 <label for="username">Benutzername</label>
-                <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username webauthn" placeholder="z. B. andreas" />
+                <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username webauthn" placeholder="z. B. andreas" autofocus />
             </div>
 
             <div id="email-field" class="field" style="display: none;">
@@ -218,7 +242,10 @@
 
             <div class="field">
                 <label for="password">Passwort</label>
-                <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" />
+                <div class="pw-wrap">
+                    <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" />
+                    <button type="button" id="toggle-password-btn" class="pw-toggle" aria-label="Passwort anzeigen" title="Passwort anzeigen / verbergen">👁</button>
+                </div>
             </div>
 
             <button type="submit" id="submit-btn" class="btn-primary">Anmelden</button>
@@ -343,11 +370,22 @@
         document.getElementById('tab-login').addEventListener('click', () => applyMode('login'));
         document.getElementById('tab-register').addEventListener('click', () => applyMode('register'));
 
+        document.getElementById('toggle-password-btn').addEventListener('click', () => {
+            const pw = document.getElementById('password');
+            const btn = document.getElementById('toggle-password-btn');
+            const reveal = pw.type === 'password';
+            pw.type = reveal ? 'text' : 'password';
+            btn.textContent = reveal ? '🙈' : '👁';
+            btn.setAttribute('aria-label', reveal ? 'Passwort verbergen' : 'Passwort anzeigen');
+        });
+
         document.getElementById('auth-form').addEventListener('submit', async (evt) => {
             evt.preventDefault();
             clearError();
             const submitBtn = document.getElementById('submit-btn');
+            const originalLabel = submitBtn.textContent;
             submitBtn.disabled = true;
+            submitBtn.textContent = authMode === 'login' ? 'Anmeldung läuft...' : 'Konto wird erstellt...';
 
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
@@ -373,6 +411,7 @@
                 showError(err.message);
             } finally {
                 submitBtn.disabled = false;
+                submitBtn.textContent = originalLabel;
             }
         });
 
@@ -384,7 +423,9 @@
             }
 
             const btn = document.getElementById('passkey-login-btn');
+            const prevText = btn.textContent;
             btn.disabled = true;
+            btn.textContent = '🔑 Warte auf Passkey / Touch ID...';
             try {
                 const username = document.getElementById('username').value.trim();
                 const optRes = await fetch('/api/auth/passkeys/login/options', {
@@ -435,6 +476,7 @@
                 }
             } finally {
                 btn.disabled = false;
+                btn.textContent = prevText;
             }
         });
 

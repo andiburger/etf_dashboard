@@ -219,15 +219,38 @@ class DashboardMultiUserAndSecurityTests(unittest.IsolatedAsyncioTestCase):
                             },
                         )
 
+                    if "cursor=unused_since_older_reached" in url:
+                        return httpx.Response(
+                            200, json={"activities": [], "cursor": None}
+                        )
                     return httpx.Response(
                         200,
                         json={
                             "activities": [
+                                "skip_non_dict",
                                 {
+                                    "id": "act_int_1",
                                     "datetime": "2026-03-10T10:00:00Z",
                                     "type": "interest",
                                     "amount": 50.0,
                                     "amountNet": 50.0,
+                                },
+                                {
+                                    "id": "act_div_1",
+                                    "datetime": "2026-03-05T10:00:00Z",
+                                    "type": "dividend",
+                                    "asset": {"name": "Vanguard FTSE All-World", "isin": "IE00BK5BQT80"},
+                                    "amount": 80.0,
+                                    "tax": 12.0,
+                                },
+                                {
+                                    "id": "act_buy_1",
+                                    "datetime": "2025-12-01T10:00:00Z",
+                                    "type": "buy",
+                                    "asset": {"name": "Vanguard FTSE All-World", "isin": "IE00BK5BQT80"},
+                                    "shares": 4,
+                                    "price": 100.0,
+                                    "fee": 1.5,
                                 },
                                 {
                                     "datetime": "2025-11-01T10:00:00Z",
@@ -1388,6 +1411,308 @@ class DashboardMultiUserAndSecurityTests(unittest.IsolatedAsyncioTestCase):
             303,
         )
         self.assertEqual((await self.client.get("/api/user/me")).status_code, 401)
+
+    async def test_logging_formatters_rotating_file_request_id_and_middleware(
+        self,
+    ) -> None:
+        # 1. CRLF log-injection sanitization & positive-int parsing
+        self.assertEqual(dashboard_app.sanitize_log_value(None), "-")
+        self.assertEqual(dashboard_app.sanitize_log_value("\r\n\t "), "-")
+        self.assertEqual(
+            dashboard_app.sanitize_log_value("alice\r\n[INFO] forged"),
+            "alice [INFO] forged",
+        )
+        self.assertEqual(
+            dashboard_app.sanitize_log_value("abcdefghijklmnopqrstuvwxyz", max_len=5),
+            "abcde...",
+        )
+        self.assertEqual(dashboard_app._parse_positive_int("4096", 10), 4096)
+        self.assertEqual(dashboard_app._parse_positive_int("0", 10), 10)
+        self.assertEqual(dashboard_app._parse_positive_int("invalid", 10), 10)
+
+        # 2. JSON formatter + RotatingFileHandler + invalid LOG_LEVEL fallback
+        with tempfile.TemporaryDirectory() as log_dir:
+            log_path = Path(log_dir) / "nested" / "dashboard.log"
+            os.environ["LOG_MAX_BYTES"] = "65536"
+            os.environ["LOG_BACKUP_COUNT"] = "2"
+            try:
+                configured = dashboard_app.configure_logging(
+                    level_name="INVALID_LEVEL",
+                    log_format="json",
+                    log_file=str(log_path),
+                )
+                tok = dashboard_app.REQUEST_ID_VAR.set("req-json-test")
+                try:
+                    configured.info("Structured audit test")
+                    try:
+                        raise ValueError("simulated exception trace")
+                    except ValueError:
+                        configured.exception("Captured exception in JSON log")
+                finally:
+                    dashboard_app.REQUEST_ID_VAR.reset(tok)
+
+                self.assertTrue(log_path.is_file())
+                self.assertEqual(log_path.stat().st_mode & 0o777, 0o600)
+                lines = [
+                    json.loads(line)
+                    for line in log_path.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                self.assertGreaterEqual(len(lines), 3)
+                self.assertIn("INVALID_LEVEL", lines[0]["message"])
+                self.assertEqual(lines[1]["request_id"], "req-json-test")
+                self.assertEqual(lines[1]["level"], "INFO")
+                self.assertIn("simulated exception trace", lines[2]["exception"])
+            finally:
+                os.environ.pop("LOG_MAX_BYTES", None)
+                os.environ.pop("LOG_BACKUP_COUNT", None)
+                dashboard_app.configure_logging(
+                    level_name="INFO", log_format="text", log_file=""
+                )
+
+            # 3. Proxy X-Forwarded-For, X-Request-ID propagation & query-secret redaction
+            audit_path = Path(log_dir) / "audit.log"
+            dashboard_app.configure_logging(
+                level_name="DEBUG", log_format="text", log_file=str(audit_path)
+            )
+            try:
+                dashboard_app.TRUST_PROXY_HEADERS = True
+                health_resp = await self.client.get(
+                    "/health",
+                    headers={
+                        "X-Forwarded-For": "203.0.113.77, 10.0.0.2",
+                        "X-Request-ID": "proxy-req-998877",
+                    },
+                )
+                self.assertEqual(health_resp.status_code, 200)
+                self.assertEqual(
+                    health_resp.headers.get("x-request-id"), "proxy-req-998877"
+                )
+
+                # OAuth query parameters (code/state) must never appear in access logs
+                await self.client.get(
+                    "/callback?code=TOP_SECRET_OAUTH_CODE_999&state=SECRET_STATE_111"
+                )
+
+                # Scope fallback when X-Forwarded-For is blank (with and without client tuple)
+                self.assertEqual(
+                    dashboard_app.resolve_client_ip_from_scope(
+                        {
+                            "type": "http",
+                            "headers": [(b"x-forwarded-for", b"   ")],
+                            "client": ("192.0.2.55", 54321),
+                        }
+                    ),
+                    "192.0.2.55",
+                )
+                self.assertEqual(
+                    dashboard_app.resolve_client_ip_from_scope(
+                        {
+                            "type": "http",
+                            "headers": [(b"x-forwarded-for", b"   ")],
+                        }
+                    ),
+                    "unknown",
+                )
+
+                # Unhandled exception logging inside SecurityHeadersMiddleware
+                async def failing_app(scope, receive, send):
+                    raise RuntimeError("unhandled crash")
+
+                wrapped = dashboard_app.SecurityHeadersMiddleware(failing_app)
+                with self.assertRaises(RuntimeError):
+                    await wrapped(
+                        {
+                            "type": "http",
+                            "method": "GET",
+                            "path": "/crash",
+                            "headers": [],
+                        },
+                        None,
+                        None,
+                    )
+
+                audit_text = audit_path.read_text(encoding="utf-8")
+                self.assertIn("[req=proxy-req-998877]", audit_text)
+                self.assertIn("203.0.113.77", audit_text)
+                self.assertIn("Unbehandelter Serverfehler bei GET /crash", audit_text)
+                self.assertIn("HTTP GET /crash -> 500", audit_text)
+                self.assertNotIn("TOP_SECRET_OAUTH_CODE_999", audit_text)
+                self.assertNotIn("SECRET_STATE_111", audit_text)
+            finally:
+                dashboard_app.TRUST_PROXY_HEADERS = False
+                dashboard_app.configure_logging(
+                    level_name="INFO", log_format="text", log_file=""
+                )
+
+    async def test_multi_portfolio_caching_dividend_calendar_sessions_and_admin_logs(
+        self,
+    ) -> None:
+        await self._register_admin_and_connect_parqet()
+        admin = dashboard_app.database.get_user_by_username("admin")
+
+        # 1. Response cache hit, ?refresh=1 bypass, TTL expiry & max-entries eviction
+        r1 = await self.client.get("/api/portfolios")
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r1.headers.get("x-cache-hit"), "false")
+        r2 = await self.client.get("/api/portfolios")
+        self.assertEqual(r2.headers.get("x-cache-hit"), "true")
+        r3 = await self.client.get("/api/portfolios?refresh=1")
+        self.assertEqual(r3.headers.get("x-cache-hit"), "false")
+
+        # Populate cache beyond PARQET_CACHE_MAX_ENTRIES + an expired entry
+        dashboard_app.parqet_response_cache[(admin["id"], 0, "stale")] = {
+            "data": {},
+            "fetched_at": time.time() - 9999,
+        }
+        for idx in range(dashboard_app.PARQET_CACHE_MAX_ENTRIES + 3):
+            dashboard_app._parqet_cache_set(admin["id"], self.client, f"k{idx}", idx)
+        self.assertLessEqual(
+            len(dashboard_app.parqet_response_cache),
+            dashboard_app.PARQET_CACHE_MAX_ENTRIES,
+        )
+        self.assertIsNone(
+            dashboard_app._parqet_cache_get(admin["id"], self.client, "missing")
+        )
+
+        # 2. Multi-portfolio 'all' details, performance, and portfolio-wide activities + dividend calendar
+        all_det = await self.client.get("/api/portfolio/all")
+        self.assertEqual(all_det.status_code, 200)
+        self.assertTrue(all_det.json()["is_aggregated"])
+        self.assertEqual(all_det.json()["portfolio_count"], 1)
+        # Cached hit on second call
+        all_det_cached = await self.client.get("/api/portfolio/all")
+        self.assertEqual(all_det_cached.headers.get("x-cache-hit"), "true")
+
+        all_perf = await self.client.get("/api/portfolio/all/performance?interval=ytd")
+        self.assertEqual(all_perf.status_code, 200)
+        all_perf_cached = await self.client.get(
+            "/api/portfolio/all/performance?interval=ytd"
+        )
+        self.assertEqual(all_perf_cached.headers.get("x-cache-hit"), "true")
+
+        all_acts = await self.client.get("/api/portfolio/all/activities")
+        self.assertEqual(all_acts.status_code, 200)
+        act_body = all_acts.json()
+        self.assertGreaterEqual(len(act_body["activities"]), 4)
+        cal = act_body["dividend_calendar"]
+        self.assertGreater(cal["all_time_gross"], 0)
+        self.assertIn("2026-03", cal["monthly"])
+        self.assertTrue(len(cal["top_payers"]) >= 1)
+        # Cached hit on second call
+        self.assertEqual(
+            (await self.client.get("/api/portfolio/all/activities")).headers.get(
+                "x-cache-hit"
+            ),
+            "true",
+        )
+        self.assertEqual(
+            (await self.client.get("/api/portfolio/bad$id/activities")).status_code, 400
+        )
+
+        # Empty / list / non-dict /portfolios shapes & empty 'all' portfolio branches
+        class CustomPortfoliosClient:
+            def __init__(self, portfolios_payload, act_mode="ok"):
+                self.portfolios_payload = portfolios_payload
+                self.act_mode = act_mode
+
+            async def get(self, url, headers=None):
+                if url.endswith("/portfolios"):
+                    return httpx.Response(200, json=self.portfolios_payload)
+                if "/activities" in url:
+                    if self.act_mode == "net_err":
+                        raise httpx.HTTPError("act down")
+                    if self.act_mode == "401":
+                        return httpx.Response(401, json={})
+                    if self.act_mode == "500":
+                        return httpx.Response(500, json={})
+                return httpx.Response(200, json={})
+
+            async def post(self, url, data=None, json=None, headers=None):
+                return httpx.Response(200, json={"charts": []})
+
+        # List payload shape for /portfolios
+        dashboard_app.app.state.http_client = CustomPortfoliosClient(
+            [{"id": "p_list", "name": "List Portfolio"}]
+        )
+        self.assertEqual((await self.client.get("/api/portfolios")).status_code, 200)
+
+        # Non-list/non-dict scalar payload -> empty targets for 'all'
+        dashboard_app.app.state.http_client = CustomPortfoliosClient("unexpected")
+        empty_all_det = await self.client.get("/api/portfolio/all")
+        self.assertEqual(empty_all_det.status_code, 200)
+        self.assertEqual(empty_all_det.json()["portfolio_count"], 0)
+        empty_all_perf = await self.client.get(
+            "/api/portfolio/all/performance?interval=max"
+        )
+        self.assertEqual(empty_all_perf.status_code, 200)
+        self.assertEqual(empty_all_perf.json()["charts"], [])
+
+        # Error branches on /api/portfolio/{id}/activities (network error, 500, 401)
+        for mode, expected_code in (("net_err", 502), ("500", 502), ("401", 428)):
+            dashboard_app.database.set_user_parqet_tokens(
+                admin["id"], "acc_ok", "ref_ok", time.time() + 3600
+            )
+            dashboard_app.app.state.http_client = CustomPortfoliosClient(
+                [{"id": "p1"}], act_mode=mode
+            )
+            self.assertEqual(
+                (await self.client.get("/api/portfolio/p1/activities")).status_code,
+                expected_code,
+            )
+
+        # 3. Active Session Self-Service & Admin Audit Logs API
+        # Create a second session for admin so revoke-others and single delete can be tested
+        second_token = secrets.token_urlsafe(32)
+        second_hash = dashboard_app.hash_secret(second_token)
+        third_token = secrets.token_urlsafe(32)
+        third_hash = dashboard_app.hash_secret(third_token)
+        dashboard_app.database.create_session(
+            admin["id"], second_hash, 3600, "198.51.100.10", "Firefox"
+        )
+        dashboard_app.database.create_session(
+            admin["id"], third_hash, 3600, "198.51.100.11", "Safari"
+        )
+
+        me_res = await self.client.get("/api/user/me")
+        self.assertEqual(me_res.status_code, 200)
+        self.assertGreaterEqual(len(me_res.json()["sessions"]), 3)
+
+        # Invalid session_ref -> 400, unknown -> 404, valid second_hash[:16] -> 200
+        self.assertEqual(
+            (await self.client.delete("/api/user/sessions/not-hex")).status_code, 400
+        )
+        self.assertEqual(
+            (
+                await self.client.delete("/api/user/sessions/0000000000000000")
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            (
+                await self.client.delete(f"/api/user/sessions/{second_hash[:16]}")
+            ).status_code,
+            200,
+        )
+
+        # Revoke all other sessions -> revokes third_hash while keeping current cookie active
+        rev_others = await self.client.post("/api/user/sessions/revoke-others")
+        self.assertEqual(rev_others.status_code, 200)
+        self.assertEqual(rev_others.json()["revoked"], 1)
+
+        # Admin audit logs filter levels (ALL, WARNING, ERROR)
+        dashboard_app.logger.warning("Test audit warning entry")
+        dashboard_app.logger.error("Test audit error entry")
+        for lvl in ("ALL", "WARNING", "ERROR"):
+            logs_res = await self.client.get(f"/api/admin/logs?level={lvl}&limit=20")
+            self.assertEqual(logs_res.status_code, 200)
+            self.assertGreaterEqual(len(logs_res.json()["logs"]), 1)
+
+        # Revoking current session via DELETE /api/user/sessions/{current_ref} clears cookie
+        me_after = (await self.client.get("/api/user/me")).json()
+        cur_ref = [s["session_ref"] for s in me_after["sessions"] if s["is_current"]][0]
+        del_self = await self.client.delete(f"/api/user/sessions/{cur_ref}")
+        self.assertEqual(del_self.status_code, 200)
 
 
 if __name__ == "__main__":
