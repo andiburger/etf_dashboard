@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-18
+
+### Added
+- **Multi-Language Support (`DE`, `EN`, `FR`, `ES`, `IT`):**
+  - Added full localization across `/login` and `/` (**Deutsch**, **English**, **Français**, **Español**, and **Italiano**, 305 keys per language) via `/static/i18n.js` with automatic browser language detection (`navigator.languages`), `localStorage` caching, and per-user SQLite persistence (`users.language` via `POST /api/auth/register`, `GET /api/user/me`, and `PUT /api/user/settings`).
+  - Added live header & login language switchers that re-render all views, KPI cards, Chart.js datasets/tooltips, holdings & activity tables, dividend calendar, modals, and settings tabs instantly without a page reload, using locale-aware `Intl` currency, percentage, number, and date formatting.
+
+### Fixed
+- **Value Development (`% Rendite`) Flat `0%` Line Graph Bug:**
+  - Fixed a bug where Parqet `/performance` chart points containing `returnGross: null` / `ttwror: null` (with Euro valuations in `values.history`) evaluated `null !== undefined` as `true` and rendered a flat `0%` line across every timeframe.
+  - Implemented `extractPointEuroValue()` and `computeReturnPctSeries()` to accept upstream return series only when finite and non-zero, and otherwise compute a cashflow-adjusted chain-linked Time-Weighted Return (`%`) curve that strips external ETF buys/sells and Cash account (`Verrechnungskonto`) deposits/withdrawals without distorting internal cash-funded purchases.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

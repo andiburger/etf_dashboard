@@ -141,14 +141,20 @@ def _install_starlette_shim() -> None:
             content: str | bytes = "",
             status_code: int = 200,
             headers: dict[str, str] | None = None,
+            media_type: str | None = None,
         ) -> None:
             if isinstance(content, bytes):
                 self.body = content
             else:
                 self.body = str(content).encode("utf-8")
             self.status_code = status_code
+            effective_mt = media_type or self.media_type
             self.headers = _CIMultiHeaders()
-            self.headers["content-type"] = f"{self.media_type}; charset=utf-8"
+            self.headers["content-type"] = (
+                effective_mt
+                if "charset=" in effective_mt
+                else f"{effective_mt}; charset=utf-8"
+            )
             if headers:
                 self.headers.update(headers)
             self._set_cookies: list[str] = []

@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS users (
     parqet_access_token_enc TEXT NOT NULL DEFAULT '',
     parqet_refresh_token_enc TEXT NOT NULL DEFAULT '',
     parqet_expires_at REAL NOT NULL DEFAULT 0.0,
+    language TEXT NOT NULL DEFAULT '',
     created_at REAL NOT NULL
 );
 
@@ -94,6 +95,14 @@ class Database:
         try:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA_SQL)
+            user_cols = {
+                str(r["name"])
+                for r in conn.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "language" not in user_cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT ''"
+                )
             session_cols = {
                 str(r["name"])
                 for r in conn.execute("PRAGMA table_info(sessions)").fetchall()
@@ -177,6 +186,7 @@ class Database:
                 str(row["parqet_refresh_token_enc"] or "")
             ),
             "parqet_expires_at": float(row["parqet_expires_at"] or 0.0),
+            "language": str(row["language"] or ""),
             "created_at": float(row["created_at"]),
         }
 
@@ -197,12 +207,14 @@ class Database:
         password: str,
         *,
         email: str = "",
+        language: str = "",
         is_admin: bool | None = None,
         require_open_registration: bool = True,
     ) -> dict[str, Any]:
         self._ensure_ready()
         clean_user = username.strip()
         clean_email = email.strip().lower()
+        clean_lang = language.strip().lower()[:8]
         pw_hash = hash_password(password)
         now = time.time()
 
@@ -233,10 +245,17 @@ class Database:
 
             cur = conn.execute(
                 """
-                INSERT INTO users (username, email, password_hash, is_admin, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO users (username, email, password_hash, is_admin, language, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
-                (clean_user, clean_email, pw_hash, 1 if effective_admin else 0, now),
+                (
+                    clean_user,
+                    clean_email,
+                    pw_hash,
+                    1 if effective_admin else 0,
+                    clean_lang,
+                    now,
+                ),
             )
             user_id = int(cur.lastrowid)
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -325,6 +344,7 @@ class Database:
         user_id: int,
         *,
         email: str | None = None,
+        language: str | None = None,
         passkey_enabled: bool | None = None,
         oidc_enabled: bool | None = None,
         unlink_oidc: bool = False,
@@ -338,6 +358,11 @@ class Database:
 
             current = self._row_to_user(row)
             new_email = current["email"] if email is None else email.strip().lower()
+            new_lang = (
+                current["language"]
+                if language is None
+                else language.strip().lower()[:8]
+            )
             new_pk_enabled = (
                 current["passkey_enabled"] if passkey_enabled is None else passkey_enabled
             )
@@ -365,6 +390,7 @@ class Database:
                 """
                 UPDATE users
                 SET email = ?,
+                    language = ?,
                     passkey_enabled = ?,
                     oidc_enabled = ?,
                     oidc_subject = ?,
@@ -374,6 +400,7 @@ class Database:
                 """,
                 (
                     new_email,
+                    new_lang,
                     1 if new_pk_enabled else 0,
                     1 if new_oidc_enabled else 0,
                     new_oidc_sub,

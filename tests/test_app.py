@@ -512,6 +512,11 @@ class DashboardMultiUserAndSecurityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(health.status_code, 200)
         self.assertEqual(health.json()["version"], dashboard_app.__version__)
 
+        i18n_js = await self.client.get("/static/i18n.js")
+        self.assertEqual(i18n_js.status_code, 200)
+        self.assertIn("application/javascript", i18n_js.headers.get("content-type", ""))
+        self.assertIn("ParqetI18n", i18n_js.text)
+
         login_html = await self.client.get("/login")
         self.assertEqual(login_html.status_code, 200)
         csp = login_html.headers.get("content-security-policy", "")
@@ -548,12 +553,29 @@ class DashboardMultiUserAndSecurityTests(unittest.IsolatedAsyncioTestCase):
             400,
         )
 
-        # Register initial admin
+        # Register initial admin with language preference
         reg = await self.client.post(
             "/api/auth/register",
-            json={"username": "admin", "password": "AdminPassword123!", "email": "admin@example.com"},
+            json={
+                "username": "admin",
+                "password": "AdminPassword123!",
+                "email": "admin@example.com",
+                "language": "en",
+            },
         )
         self.assertEqual(reg.status_code, 201)
+        self.assertEqual((await self.client.get("/api/user/me")).json()["user"]["language"], "en")
+
+        # Update language preference via /api/user/settings (valid & unsupported)
+        self.assertEqual(
+            (await self.client.put("/api/user/settings", json={"language": "xx"})).status_code,
+            400,
+        )
+        self.assertEqual(
+            (await self.client.put("/api/user/settings", json={"language": "fr"})).status_code,
+            200,
+        )
+        self.assertEqual((await self.client.get("/api/user/me")).json()["user"]["language"], "fr")
 
         # Authenticated /login redirects to /; / renders dashboard
         self.assertEqual((await self.client.get("/login")).status_code, 303)

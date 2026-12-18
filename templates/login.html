@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anmelden – Parqet Portfolio Dashboard</title>
+    <title data-i18n="login.page_title">Anmelden – Parqet Portfolio Dashboard</title>
+    <script nonce="{{CSP_NONCE}}" src="/static/i18n.js"></script>
     <style>
         :root {
             --bg: #0b0f17;
@@ -29,6 +30,7 @@
             padding: 1.5rem;
         }
         .card {
+            position: relative;
             background: var(--card);
             padding: 2.5rem 2.25rem;
             border-radius: 1.25rem;
@@ -37,6 +39,30 @@
             box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
             border: 1px solid var(--border);
         }
+        .card-top-bar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 0.25rem;
+        }
+        .lang-select {
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            appearance: none;
+            -webkit-appearance: none;
+            background-color: rgba(11, 15, 23, 0.65);
+            color: #d1d5db;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 0.55rem;
+            padding: 0.3rem 1.55rem 0.3rem 0.55rem;
+            cursor: pointer;
+            outline: none;
+            background-image: linear-gradient(45deg, transparent 50%, #9ca3af 50%), linear-gradient(135deg, #9ca3af 50%, transparent 50%);
+            background-position: calc(100% - 11px) 52%, calc(100% - 7px) 52%;
+            background-size: 4px 4px, 4px 4px;
+            background-repeat: no-repeat;
+        }
+        .lang-select:focus { border-color: #2dd4bf; }
         .logo-badge {
             width: 3rem;
             height: 3rem;
@@ -89,9 +115,7 @@
             background: var(--primary);
             color: #fff;
         }
-        .field {
-            margin-bottom: 1rem;
-        }
+        .field { margin-bottom: 1rem; }
         label {
             display: block;
             font-size: 0.8rem;
@@ -110,17 +134,13 @@
             outline: none;
             transition: border-color 0.15s ease;
         }
-        input:focus {
-            border-color: #2dd4bf;
-        }
+        input:focus { border-color: #2dd4bf; }
         .pw-wrap {
             position: relative;
             display: flex;
             align-items: center;
         }
-        .pw-wrap input {
-            padding-right: 2.75rem;
-        }
+        .pw-wrap input { padding-right: 2.75rem; }
         .pw-toggle {
             position: absolute;
             right: 0.5rem;
@@ -218,57 +238,75 @@
 </head>
 <body>
     <div class="card">
+        <div class="card-top-bar">
+            <select id="login-lang-select" class="lang-select" data-i18n-aria="header.lang_aria" aria-label="Select language"></select>
+        </div>
         <div class="logo-badge">P</div>
-        <h1 id="auth-heading">Parqet Dashboard</h1>
-        <p id="auth-subtitle" class="subtitle">Melde dich mit deinem Benutzerkonto, Passkey / Touch ID oder SSO an.</p>
+        <h1 id="auth-heading" data-i18n="login.heading_default">Parqet Dashboard</h1>
+        <p id="auth-subtitle" class="subtitle" data-i18n="login.subtitle_default">Melde dich mit deinem Konto, Passkey / Touch ID oder SSO an.</p>
 
         <div id="mode-tabs" class="tabs" style="display: none;">
-            <button type="button" id="tab-login" class="tab-btn active">Anmelden</button>
-            <button type="button" id="tab-register" class="tab-btn">Registrieren</button>
+            <button type="button" id="tab-login" class="tab-btn active" data-i18n="login.tab_login">Anmelden</button>
+            <button type="button" id="tab-register" class="tab-btn" data-i18n="login.tab_register">Registrieren</button>
         </div>
 
         <div id="alert-box" class="alert alert-error" role="alert" aria-live="polite"></div>
 
         <form id="auth-form">
             <div class="field">
-                <label for="username">Benutzername</label>
-                <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username webauthn" placeholder="z. B. andreas" autofocus />
+                <label for="username" data-i18n="login.username_label">Benutzername</label>
+                <input id="username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username webauthn" data-i18n-placeholder="login.username_placeholder" placeholder="z. B. andreas" autofocus />
             </div>
 
             <div id="email-field" class="field" style="display: none;">
-                <label for="email">E-Mail (optional, für OIDC SSO-Zuordnung)</label>
-                <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" />
+                <label for="email" data-i18n="login.email_label">E-Mail (optional, für OIDC SSO-Zuordnung)</label>
+                <input id="email" name="email" type="email" autocomplete="email" data-i18n-placeholder="login.email_placeholder" placeholder="name@example.com" />
             </div>
 
             <div class="field">
-                <label for="password">Passwort</label>
+                <label for="password" data-i18n="login.password_label">Passwort</label>
                 <div class="pw-wrap">
                     <input id="password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="••••••••" />
-                    <button type="button" id="toggle-password-btn" class="pw-toggle" aria-label="Passwort anzeigen" title="Passwort anzeigen / verbergen">👁</button>
+                    <button type="button" id="toggle-password-btn" class="pw-toggle" data-i18n-aria="login.show_password" data-i18n-title="login.show_password" aria-label="Passwort anzeigen" title="Passwort anzeigen">👁</button>
                 </div>
             </div>
 
-            <button type="submit" id="submit-btn" class="btn-primary">Anmelden</button>
+            <button type="submit" id="submit-btn" class="btn-primary" data-i18n="login.btn_login">Anmelden</button>
         </form>
 
         <div id="alt-auth-section">
-            <div class="divider">Oder</div>
+            <div class="divider" data-i18n="login.divider_or">Oder</div>
             <div class="alt-actions">
-                <button type="button" id="passkey-login-btn" class="btn-secondary">
+                <button type="button" id="passkey-login-btn" class="btn-secondary" data-i18n="login.passkey_btn">
                     🔑 Mit Passkey / Touch ID anmelden
                 </button>
                 <a id="oidc-login-btn" href="/auth/oidc/login" class="btn-secondary" style="display: none;">
                     🔐 <span id="oidc-btn-label">Single Sign-On (OIDC)</span>
                 </a>
             </div>
-            <div id="passkey-context-hint" class="hint-note" style="display: none;">
-                Hinweis: Passkeys / Touch ID erfordern im Browser <code>https://</code> oder <code>http://localhost</code>.
+            <div id="passkey-context-hint" class="hint-note" style="display: none;" data-i18n="login.passkey_https_hint">
+                Hinweis: Passkeys / Touch ID erfordern im Browser https:// oder http://localhost.
             </div>
         </div>
     </div>
 
     <script nonce="{{CSP_NONCE}}">
-        let authMode = 'login'; // 'login' | 'register' | 'setup'
+        const I18n = window.ParqetI18n;
+        const t = I18n.t;
+        let authMode = 'login';
+        let cachedOidcProviderName = '';
+
+        const langSel = document.getElementById('login-lang-select');
+        I18n.populateLanguageSelect(langSel);
+        I18n.applyDom(document);
+
+        langSel.addEventListener('change', () => {
+            I18n.setLang(langSel.value, true);
+            applyMode(authMode);
+            if (cachedOidcProviderName) {
+                document.getElementById('oidc-btn-label').textContent = t('login.oidc_btn_with', { provider: cachedOidcProviderName });
+            }
+        });
 
         function b64urlToBytes(base64url) {
             const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
@@ -311,27 +349,27 @@
             const tabRegister = document.getElementById('tab-register');
 
             if (mode === 'setup') {
-                heading.textContent = 'Ersteinrichtung';
-                subtitle.textContent = 'Erstelle das erste Benutzerkonto (Administrator). Danach wird die offene Registrierung automatisch deaktiviert.';
+                heading.textContent = t('login.heading_setup');
+                subtitle.textContent = t('login.subtitle_setup');
                 emailField.style.display = 'block';
                 pwInput.setAttribute('autocomplete', 'new-password');
-                submitBtn.textContent = 'Admin-Konto erstellen';
+                submitBtn.textContent = t('login.btn_setup');
                 altSection.style.display = 'none';
             } else if (mode === 'register') {
-                heading.textContent = 'Konto erstellen';
-                subtitle.textContent = 'Registriere ein neues Benutzerkonto für das Dashboard.';
+                heading.textContent = t('login.heading_register');
+                subtitle.textContent = t('login.subtitle_register');
                 emailField.style.display = 'block';
                 pwInput.setAttribute('autocomplete', 'new-password');
-                submitBtn.textContent = 'Registrieren';
+                submitBtn.textContent = t('login.btn_register');
                 altSection.style.display = 'none';
                 tabLogin.classList.remove('active');
                 tabRegister.classList.add('active');
             } else {
-                heading.textContent = 'Parqet Dashboard';
-                subtitle.textContent = 'Melde dich mit deinem Konto, Passkey / Touch ID oder SSO an.';
+                heading.textContent = t('login.heading_default');
+                subtitle.textContent = t('login.subtitle_default');
                 emailField.style.display = 'none';
                 pwInput.setAttribute('autocomplete', 'current-password');
-                submitBtn.textContent = 'Anmelden';
+                submitBtn.textContent = t('login.btn_login');
                 altSection.style.display = 'block';
                 tabLogin.classList.add('active');
                 tabRegister.classList.remove('active');
@@ -349,7 +387,8 @@
 
                 if (cfg.oidc_enabled) {
                     const oidcBtn = document.getElementById('oidc-login-btn');
-                    document.getElementById('oidc-btn-label').textContent = `Mit ${cfg.oidc_provider_name || 'SSO (OIDC)'} anmelden`;
+                    cachedOidcProviderName = cfg.oidc_provider_name || 'SSO (OIDC)';
+                    document.getElementById('oidc-btn-label').textContent = t('login.oidc_btn_with', { provider: cachedOidcProviderName });
                     oidcBtn.style.display = 'inline-flex';
                 }
 
@@ -376,16 +415,15 @@
             const reveal = pw.type === 'password';
             pw.type = reveal ? 'text' : 'password';
             btn.textContent = reveal ? '🙈' : '👁';
-            btn.setAttribute('aria-label', reveal ? 'Passwort verbergen' : 'Passwort anzeigen');
+            btn.setAttribute('aria-label', reveal ? t('login.hide_password') : t('login.show_password'));
         });
 
         document.getElementById('auth-form').addEventListener('submit', async (evt) => {
             evt.preventDefault();
             clearError();
             const submitBtn = document.getElementById('submit-btn');
-            const originalLabel = submitBtn.textContent;
             submitBtn.disabled = true;
-            submitBtn.textContent = authMode === 'login' ? 'Anmeldung läuft...' : 'Konto wird erstellt...';
+            submitBtn.textContent = authMode === 'login' ? t('login.btn_logging_in') : t('login.btn_creating_account');
 
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
@@ -394,7 +432,7 @@
             const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
             const payload = authMode === 'login'
                 ? { username, password }
-                : { username, password, email };
+                : { username, password, email, language: I18n.getLang() };
 
             try {
                 const res = await fetch(endpoint, {
@@ -404,28 +442,27 @@
                 });
                 const body = await res.json().catch(() => ({}));
                 if (!res.ok) {
-                    throw new Error(body.detail || `Fehler (${res.status})`);
+                    throw new Error(body.detail || t('login.err_generic', { code: res.status }));
                 }
                 window.location.href = '/';
             } catch (err) {
                 showError(err.message);
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.textContent = originalLabel;
+                applyMode(authMode);
             }
         });
 
         document.getElementById('passkey-login-btn').addEventListener('click', async () => {
             clearError();
             if (!window.isSecureContext || !window.PublicKeyCredential) {
-                showError('Passkeys / Touch ID werden vom Browser nur über HTTPS oder http://localhost unterstützt.');
+                showError(t('login.err_https_required'));
                 return;
             }
 
             const btn = document.getElementById('passkey-login-btn');
-            const prevText = btn.textContent;
             btn.disabled = true;
-            btn.textContent = '🔑 Warte auf Passkey / Touch ID...';
+            btn.textContent = t('login.passkey_waiting');
             try {
                 const username = document.getElementById('username').value.trim();
                 const optRes = await fetch('/api/auth/passkeys/login/options', {
@@ -434,7 +471,7 @@
                     body: JSON.stringify({ username }),
                 });
                 const optData = await optRes.json();
-                if (!optRes.ok) throw new Error(optData.detail || 'Fehler beim Starten der Passkey-Anmeldung.');
+                if (!optRes.ok) throw new Error(optData.detail || t('login.err_passkey_start'));
 
                 const publicKey = optData.publicKey;
                 publicKey.challenge = b64urlToBytes(publicKey.challenge);
@@ -446,7 +483,7 @@
                 }
 
                 const assertion = await navigator.credentials.get({ publicKey });
-                if (!assertion) throw new Error('Keine Passkey-Antwort erhalten.');
+                if (!assertion) throw new Error(t('login.err_no_passkey_resp'));
 
                 const verifyRes = await fetch('/api/auth/passkeys/login/verify', {
                     method: 'POST',
@@ -467,16 +504,16 @@
                     }),
                 });
                 const verifyData = await verifyRes.json().catch(() => ({}));
-                if (!verifyRes.ok) throw new Error(verifyData.detail || 'Passkey-Anmeldung fehlgeschlagen.');
+                if (!verifyRes.ok) throw new Error(verifyData.detail || t('login.err_passkey_failed'));
 
                 window.location.href = '/';
             } catch (err) {
                 if (err.name !== 'NotAllowedError') {
-                    showError(err.message || 'Passkey-Anmeldung abgebrochen.');
+                    showError(err.message || t('login.err_passkey_cancelled'));
                 }
             } finally {
                 btn.disabled = false;
-                btn.textContent = prevText;
+                btn.textContent = t('login.passkey_btn');
             }
         });
 

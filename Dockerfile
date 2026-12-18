@@ -21,8 +21,9 @@ RUN pip install --only-binary=:all: -r requirements.txt
 # Copy application source owned by root (immutable at runtime to appuser)
 COPY --chown=root:root VERSION app.py auth_crypto.py db.py ./
 COPY --chown=root:root templates ./templates
+COPY --chown=root:root static ./static
 RUN chmod 0644 /app/VERSION /app/app.py /app/auth_crypto.py /app/db.py /app/requirements.txt \
-    && chmod -R a-w,a+rX /app/templates
+    && chmod -R a-w,a+rX /app/templates /app/static
 
 USER 10001:10001
 

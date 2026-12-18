@@ -44,11 +44,70 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
         login_html = (ROOT_DIR / "templates" / "login.html").read_text(encoding="utf-8")
         self.assertTrue(login_html.lstrip().startswith("<!DOCTYPE html>"))
         self.assertTrue(login_html.rstrip().endswith("</html>"))
+        self.assertIn('src="/static/i18n.js"', login_html)
         validator = _StrictCSPHTMLValidator()
         validator.feed(login_html)
         self.assertEqual(validator.inline_event_handlers, [])
         self.assertEqual(validator.scripts_without_nonce, [])
-        self.assertEqual(validator.script_count, 1)
+        self.assertEqual(validator.script_count, 2)
+
+    def test_i18n_dictionary_completeness_and_chart_null_return_guard(self) -> None:
+        i18n_path = ROOT_DIR / "static" / "i18n.js"
+        self.assertTrue(i18n_path.is_file())
+        i18n_src = i18n_path.read_text(encoding="utf-8")
+
+        expected_langs = ("de", "en", "fr", "es", "it")
+        lang_keys: dict[str, set[str]] = {}
+        for match in re.finditer(
+            r"^\s{8}(de|en|fr|es|it):\s*\{(.*?)^\s{8}\}",
+            i18n_src,
+            flags=re.M | re.S,
+        ):
+            lang_code = match.group(1)
+            keys = set(
+                re.findall(
+                    r"^\s{12}[\x27\"]([a-zA-Z0-9_.-]+)[\x27\"]\s*:",
+                    match.group(2),
+                    flags=re.M,
+                )
+            )
+            lang_keys[lang_code] = keys
+
+        self.assertEqual(set(lang_keys.keys()), set(expected_langs))
+        base_keys = lang_keys["de"]
+        self.assertGreaterEqual(len(base_keys), 300)
+        for lang_code in expected_langs:
+            self.assertEqual(
+                lang_keys[lang_code],
+                base_keys,
+                f"Language '{lang_code}' key mismatch vs 'de'",
+            )
+
+        used_keys: set[str] = set()
+        for tpl_name in ("index.html", "login.html"):
+            tpl_text = (ROOT_DIR / "templates" / tpl_name).read_text(encoding="utf-8")
+            self.assertIn('src="/static/i18n.js"', tpl_text)
+            for attr in (
+                "data-i18n",
+                "data-i18n-placeholder",
+                "data-i18n-title",
+                "data-i18n-aria",
+            ):
+                used_keys.update(
+                    re.findall(rf"{attr}=[\x27\"]([a-zA-Z0-9_.-]+)[\x27\"]", tpl_text)
+                )
+            used_keys.update(
+                re.findall(r"\bt\(\s*[\x27\"]([a-zA-Z0-9_.-]+)[\x27\"]", tpl_text)
+            )
+
+        self.assertEqual(sorted(used_keys - base_keys), [])
+
+        # Guard against null returnGross / ttwror causing flat 0% performance line graph
+        index_html = (ROOT_DIR / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function extractPointEuroValue(", index_html)
+        self.assertIn("function computeReturnPctSeries(", index_html)
+        self.assertNotIn("p.values?.returnGross !== undefined", index_html)
+        self.assertNotIn("p.values?.ttwror !== undefined", index_html)
 
     def test_requirements_exact_pins_and_no_pydantic_core(self) -> None:
         lines = [
@@ -67,6 +126,7 @@ class StaticTemplatesAndHardeningTests(unittest.TestCase):
     def test_dockerfile_non_root_and_binary_wheels_only(self) -> None:
         dockerfile = (ROOT_DIR / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("--only-binary=:all:", dockerfile)
+        self.assertIn("COPY --chown=root:root static ./static", dockerfile)
         self.assertIn("USER 10001:10001", dockerfile)
         self.assertIn('VOLUME ["/app/data"]', dockerfile)
         self.assertIn("--no-server-header", dockerfile)

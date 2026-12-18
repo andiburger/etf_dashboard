@@ -194,7 +194,9 @@ logger = configure_logging()
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
+STATIC_DIR = BASE_DIR / "static"
 VERSION_FILE = BASE_DIR / "VERSION"
+SUPPORTED_LANGUAGES = ("de", "en", "fr", "es", "it")
 
 
 def load_app_version(version_file: Path = VERSION_FILE) -> str:
@@ -844,6 +846,12 @@ async def health_check(request: Request) -> JSONResponse:
     return JSONResponse({"status": "ok", "version": __version__})
 
 
+async def serve_i18n_js(request: Request) -> Response:
+    """Serves the shared multi-language dictionary and localization runtime."""
+    content = (STATIC_DIR / "i18n.js").read_text(encoding="utf-8")
+    return Response(content, media_type="application/javascript; charset=utf-8")
+
+
 async def login_page(request: Request) -> Response:
     """Serves the multi-method login / initial setup page (Passkey, Password, OIDC)."""
     if get_optional_user(request):
@@ -904,12 +912,18 @@ async def register_account(request: Request) -> JSONResponse:
     username = str(data.get("username") or "").strip()
     password = str(data.get("password") or "")
     email = str(data.get("email") or "").strip()
+    raw_lang = str(data.get("language") or "").strip().lower()
+    lang_val = raw_lang if raw_lang in SUPPORTED_LANGUAGES else ""
 
     _validate_username_and_password(username, password)
 
     try:
         user = database.create_user(
-            username, password, email=email, require_open_registration=True
+            username,
+            password,
+            email=email,
+            language=lang_val,
+            require_open_registration=True,
         )
     except PermissionError as exc:
         logger.warning(
@@ -1562,6 +1576,7 @@ async def get_current_user_settings(request: Request) -> JSONResponse:
             "id": user["id"],
             "username": user["username"],
             "email": user["email"],
+            "language": user["language"],
             "is_admin": user["is_admin"],
             "passkey_enabled": user["passkey_enabled"],
             "oidc_enabled": user["oidc_enabled"],
@@ -1613,6 +1628,12 @@ async def update_current_user_settings(request: Request) -> JSONResponse:
                 )
 
     email_val = str(data["email"]).strip() if "email" in data and data["email"] is not None else None
+    lang_val: str | None = None
+    if "language" in data and data["language"] is not None:
+        candidate_lang = str(data["language"]).strip().lower()
+        if candidate_lang and candidate_lang not in SUPPORTED_LANGUAGES:
+            raise HTTPException(status_code=400, detail="Nicht unterstützte Sprache.")
+        lang_val = candidate_lang
     pk_enabled = bool(data["passkey_enabled"]) if "passkey_enabled" in data else None
     oidc_enabled = bool(data["oidc_enabled"]) if "oidc_enabled" in data else None
     unlink_oidc = bool(data.get("unlink_oidc", False))
@@ -1620,6 +1641,7 @@ async def update_current_user_settings(request: Request) -> JSONResponse:
     updated = database.update_user_preferences(
         user["id"],
         email=email_val,
+        language=lang_val,
         passkey_enabled=pk_enabled,
         oidc_enabled=oidc_enabled,
         unlink_oidc=unlink_oidc,
@@ -2614,6 +2636,7 @@ async def get_portfolio_activities(request: Request) -> JSONResponse:
                         "id": str(act.get("id") or ""),
                         "datetime": dt,
                         "type": act_type,
+                        "asset_type": str(asset_obj.get("type") or "").lower(),
                         "asset_name": asset_name,
                         "isin": isin,
                         "holding_id": str(act.get("holdingId") or ""),
@@ -2791,6 +2814,8 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
     payload = {
         "portfolioIds": [t["id"] for t in targets],
         "interval": {"type": "relative", "value": api_interval},
+        "currency": "EUR",
+        "filter": {},
     }
 
     try:
@@ -2816,6 +2841,16 @@ async def get_portfolio_performance(request: Request) -> JSONResponse:
         )
 
     perf_json = resp.json()
+    charts_sample = perf_json.get("charts")
+    if isinstance(charts_sample, list) and charts_sample and isinstance(charts_sample[0], dict):
+        vals_sample = charts_sample[0].get("values")
+        logger.debug(
+            "Parqet /performance (%s) charts=%d keys=%s values_keys=%s",
+            api_interval,
+            len(charts_sample),
+            list(charts_sample[0].keys()),
+            list(vals_sample.keys()) if isinstance(vals_sample, dict) else type(vals_sample).__name__,
+        )
     ts = _parqet_cache_set(user["id"], client, cache_key, perf_json)
     return _json_with_cache_headers(perf_json, ts, False)
 
@@ -2843,6 +2878,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> Respon
 routes = [
     Route("/", endpoint=read_root, methods=["GET"]),
     Route("/health", endpoint=health_check, methods=["GET"]),
+    Route("/static/i18n.js", endpoint=serve_i18n_js, methods=["GET"]),
     Route("/login", endpoint=login_page, methods=["GET"]),
     Route("/logout", endpoint=logout, methods=["POST"]),
     # Auth, Passkey & OIDC APIs

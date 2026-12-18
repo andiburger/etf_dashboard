@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parqet Portfolio Dashboard</title>
-    <!-- Chart.js 4 (pinned UMD bundles, CSP nonce-protected, self-hosted CSS without external Tailwind JIT) -->
+    <script nonce="{{CSP_NONCE}}" src="/static/i18n.js"></script>
     <script nonce="{{CSP_NONCE}}" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script nonce="{{CSP_NONCE}}" src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <style>
@@ -146,12 +146,16 @@
         }
 
         select.control-select {
-            padding-right: 1.9rem;
+            padding-right: 1.85rem;
             background-image: linear-gradient(45deg, transparent 50%, #9ca3af 50%), linear-gradient(135deg, #9ca3af 50%, transparent 50%);
             background-position: calc(100% - 13px) 52%, calc(100% - 8px) 52%;
             background-size: 5px 5px, 5px 5px;
             background-repeat: no-repeat;
             max-width: 15.5rem;
+        }
+        select.lang-select-compact {
+            max-width: 8.8rem;
+            padding-left: 0.65rem;
         }
 
         input[type="text"], input[type="password"], input[type="email"], input[type="url"], input[type="search"] {
@@ -256,7 +260,7 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.45rem;
         }
         .pill-badge {
             display: inline-flex;
@@ -294,7 +298,7 @@
             display: grid;
             grid-template-columns: 1fr;
             gap: 1.1rem;
-            align-items: start; /* Prevents expanding 1 card from stretching sibling cards */
+            align-items: start;
         }
         @media (min-width: 640px) {
             .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -329,7 +333,7 @@
             .form-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         }
 
-        /* KPI Cards with Explicit Expand Affordance */
+        /* KPI Cards */
         .kpi-card {
             padding: 1.2rem 1.3rem;
             cursor: pointer;
@@ -388,9 +392,7 @@
             font-size: 0.76rem;
             display: none;
         }
-        .kpi-card.expanded .kpi-details {
-            display: block;
-        }
+        .kpi-card.expanded .kpi-details { display: block; }
         .kpi-detail-row {
             display: flex;
             justify-content: space-between;
@@ -435,7 +437,7 @@
             color: #fff;
         }
 
-        /* Chart Containers (Safari-safe fixed bounded boxes) */
+        /* Chart Containers */
         .chart-wrapper-lg {
             position: relative;
             width: 100%;
@@ -531,20 +533,14 @@
             cursor: pointer;
             user-select: none;
         }
-        table.data-table th.sortable:hover {
-            color: #fff;
-        }
+        table.data-table th.sortable:hover { color: #fff; }
         table.data-table td {
             padding: 0.8rem 0.75rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.045);
             vertical-align: middle;
         }
-        table.data-table tbody tr {
-            transition: background 0.12s ease;
-        }
-        table.data-table tbody tr:hover {
-            background: rgba(255, 255, 255, 0.035);
-        }
+        table.data-table tbody tr { transition: background 0.12s ease; }
+        table.data-table tbody tr:hover { background: rgba(255, 255, 255, 0.035); }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .text-emerald { color: #34d399; }
@@ -575,7 +571,7 @@
             border-radius: 999px;
         }
 
-        /* Modals & Zero-Jump Settings Modal */
+        /* Modals */
         .modal-backdrop {
             position: fixed;
             inset: 0;
@@ -588,9 +584,7 @@
             justify-content: center;
             padding: 1rem;
         }
-        .modal-backdrop-top {
-            z-index: 65;
-        }
+        .modal-backdrop-top { z-index: 65; }
         .activity-modal-card {
             width: 100%;
             max-width: 56rem;
@@ -697,7 +691,6 @@
         }
         .audit-log-entry:last-child { border-bottom: none; }
 
-        /* Spinners */
         @keyframes spin { to { transform: rotate(360deg); } }
         .spinner-lg {
             width: 2.75rem;
@@ -731,26 +724,27 @@
                 <div style="min-width:0;">
                     <h1 id="page-title" class="brand-title">Parqet Portfolio Dashboard</h1>
                     <div class="brand-sub">
-                        <span>Echtzeit-Analyse, Dividenden &amp; Vermögensverteilung</span>
+                        <span data-i18n="header.subtitle">Echtzeit-Analyse, Dividenden &amp; Vermögensverteilung</span>
                         <span id="last-updated-badge" class="pill-badge" style="display:none;"></span>
                     </div>
                 </div>
             </div>
 
             <div id="header-actions" class="header-actions">
-                <select id="portfolio-switcher" class="control-select" style="display:none;" aria-label="Portfolio wechseln"></select>
-                <button id="privacy-toggle-btn" type="button" title="Beträge ein-/ausblenden (Privatmodus)">
+                <select id="portfolio-switcher" class="control-select" style="display:none;" data-i18n-aria="header.switcher_aria" aria-label="Portfolio wechseln"></select>
+                <select id="lang-switcher" class="control-select lang-select-compact" data-i18n-aria="header.lang_aria" aria-label="Sprache wählen"></select>
+                <button id="privacy-toggle-btn" type="button" data-i18n-title="header.privacy_title" title="Beträge ein-/ausblenden">
                     👁 Werte
                 </button>
                 <span id="user-badge" class="pill-badge"></span>
-                <button id="open-settings-btn" type="button">
+                <button id="open-settings-btn" type="button" data-i18n="header.settings">
                     ⚙️ Einstellungen
                 </button>
-                <button id="refresh-btn" type="button" title="Live-Daten neu von Parqet abrufen">
+                <button id="refresh-btn" type="button" data-i18n="header.refresh" data-i18n-title="header.refresh_title" title="Live-Daten neu von Parqet abrufen">
                     🔄 Aktualisieren
                 </button>
                 <form method="POST" action="/logout" style="display:inline;margin:0;">
-                    <button type="submit" class="btn-danger">Abmelden</button>
+                    <button type="submit" class="btn-danger" data-i18n="header.logout">Abmelden</button>
                 </form>
             </div>
         </header>
@@ -758,15 +752,13 @@
         <!-- Parqet Setup / Onboarding Card -->
         <div id="parqet-connect-card" style="display: none; max-width: 36rem; margin: 3rem auto; text-align: center;" class="glass-card card-pad stack-md">
             <div class="brand-logo" style="margin: 0 auto;">P</div>
-            <h2 style="margin:0.5rem 0 0;font-size:1.25rem;">Mit Parqet API verbinden</h2>
-            <p id="parqet-connect-desc" class="text-muted" style="font-size:0.88rem;margin:0.5rem 0 0;">
-                Hinterlege deine Parqet Client ID in den Benutzereinstellungen und verknüpfe dein Parqet-Konto über OAuth 2.0 PKCE.
-            </p>
+            <h2 style="margin:0.5rem 0 0;font-size:1.25rem;" data-i18n="onboard.title">Mit Parqet API verbinden</h2>
+            <p id="parqet-connect-desc" class="text-muted" style="font-size:0.88rem;margin:0.5rem 0 0;"></p>
             <div class="flex-wrap-row" style="justify-content:center;padding-top:0.5rem;">
-                <button type="button" id="onboarding-settings-btn">
+                <button type="button" id="onboarding-settings-btn" data-i18n="onboard.btn_configure">
                     ⚙️ API-Zugangsdaten konfigurieren
                 </button>
-                <a id="onboarding-parqet-link" href="/parqet/connect" class="btn btn-primary">
+                <a id="onboarding-parqet-link" href="/parqet/connect" class="btn btn-primary" data-i18n="onboard.btn_connect">
                     Connect with Parqet →
                 </a>
             </div>
@@ -776,7 +768,7 @@
         <div id="loading" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5rem 1rem;text-align:center;">
             <div id="loading-spinner-container" style="display:flex;flex-direction:column;align-items:center;gap:0.9rem;">
                 <div class="spinner-lg"></div>
-                <p id="loading-text" class="text-muted font-semibold" style="margin:0;">Lade Portfolios von Parqet...</p>
+                <p id="loading-text" class="text-muted font-semibold" style="margin:0;" data-i18n="overview.loading_portfolios">Lade Portfolios von Parqet...</p>
             </div>
             <div id="error-container" style="display: none;"></div>
         </div>
@@ -785,26 +777,25 @@
         <div id="view-portfolios" style="display: none;" class="stack-lg">
             <div class="grid-3" id="summary-cards"></div>
 
-            <!-- Aggregated Multi-Portfolio Hero Banner (shown when >= 2 portfolios) -->
             <div id="aggregated-portfolio-banner" style="display:none;" class="glass-card card-pad flex-between">
                 <div>
-                    <div class="pill-badge pill-emerald" style="margin-bottom:0.4rem;">Multi-Portfolio Aggregation</div>
-                    <h2 style="margin:0;font-size:1.1rem;">📊 Alle Portfolios kombiniert analysieren (Gesamtvermögen)</h2>
-                    <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.82rem;">Fasst alle freigegebenen Depots, Bestände, Dividenden, Zinsen und historischen Verläufe zusammen.</p>
+                    <div class="pill-badge pill-emerald" style="margin-bottom:0.4rem;" data-i18n="overview.agg_badge">Multi-Portfolio Aggregation</div>
+                    <h2 style="margin:0;font-size:1.1rem;" data-i18n="overview.agg_title">📊 Alle Portfolios kombiniert analysieren (Gesamtvermögen)</h2>
+                    <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.82rem;" data-i18n="overview.agg_desc">Fasst alle freigegebenen Depots, Bestände, Dividenden, Zinsen und historischen Verläufe zusammen.</p>
                 </div>
-                <button type="button" id="open-all-portfolios-btn" class="btn-primary">Gesamtansicht öffnen →</button>
+                <button type="button" id="open-all-portfolios-btn" class="btn-primary" data-i18n="overview.agg_open">Gesamtansicht öffnen →</button>
             </div>
 
             <div class="glass-card card-pad">
-                <h2 style="margin:0 0 1rem;font-size:1.05rem;">Verfügbare Einzel-Portfolios</h2>
+                <h2 style="margin:0 0 1rem;font-size:1.05rem;" data-i18n="overview.single_list_title">Verfügbare Einzel-Portfolios</h2>
                 <div class="table-scroll">
                     <table id="portfolios-table" class="data-table">
                         <thead>
                             <tr>
-                                <th>Portfolio Name</th>
-                                <th>Währung</th>
-                                <th class="text-right">Erstellt am</th>
-                                <th class="text-right">Aktion</th>
+                                <th data-i18n="overview.col_name">Portfolio Name</th>
+                                <th data-i18n="overview.col_currency">Währung</th>
+                                <th class="text-right" data-i18n="overview.col_created">Erstellt am</th>
+                                <th class="text-right" data-i18n="overview.col_action">Aktion</th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -815,37 +806,35 @@
 
         <!-- Portfolio Detail View -->
         <div id="view-details" style="display: none;" class="stack-lg">
-            <!-- Sub-navigation Bar -->
             <div class="subnav-bar">
                 <div class="flex-wrap-row">
-                    <button type="button" id="back-to-portfolios-btn" class="btn-teal-soft">
+                    <button type="button" id="back-to-portfolios-btn" class="btn-teal-soft" data-i18n="nav.back_portfolios">
                         ← Alle Depots
                     </button>
-                    <div class="segmented-group" role="tablist" aria-label="Portfolio-Ansichten">
-                        <button type="button" class="seg-btn detail-subtab active" data-subtab="subtab-overview">📈 Übersicht &amp; Bestände</button>
-                        <button type="button" class="seg-btn detail-subtab" data-subtab="subtab-dividends">💰 Dividenden &amp; Cashflow</button>
-                        <button type="button" class="seg-btn detail-subtab" data-subtab="subtab-activities">📜 Aktivitäten &amp; Export</button>
+                    <div class="segmented-group" role="tablist">
+                        <button type="button" class="seg-btn detail-subtab active" data-subtab="subtab-overview" data-i18n="nav.tab_overview">📈 Übersicht &amp; Bestände</button>
+                        <button type="button" class="seg-btn detail-subtab" data-subtab="subtab-dividends" data-i18n="nav.tab_dividends">💰 Dividenden &amp; Cashflow</button>
+                        <button type="button" class="seg-btn detail-subtab" data-subtab="subtab-activities" data-i18n="nav.tab_activities">📜 Aktivitäten &amp; Export</button>
                     </div>
                 </div>
-                <button type="button" id="toggle-all-kpis-btn" class="btn-xs">▾ Alle KPI-Details</button>
+                <button type="button" id="toggle-all-kpis-btn" class="btn-xs" data-i18n="nav.toggle_kpis">▾ Alle KPI-Details</button>
             </div>
 
-            <!-- KPI Metric Cards (Always visible at top of portfolio) -->
+            <!-- KPI Metric Cards -->
             <div class="kpi-grid" id="detail-summary-cards"></div>
 
             <!-- SUB-VIEW 1: Overview, Performance, Allocation & Holdings -->
             <div id="subtab-overview" class="detail-subpane stack-lg">
-                <!-- Performance Chart -->
                 <div class="glass-card card-pad">
                     <div class="subnav-bar" style="margin-bottom:1.1rem;">
                         <div class="flex-wrap-row">
-                            <h3 style="margin:0;font-size:1.05rem;">Wertentwicklung</h3>
+                            <h3 style="margin:0;font-size:1.05rem;" data-i18n="chart.perf_title">Wertentwicklung</h3>
                             <span id="perf-period-delta" class="pill-badge" style="display:none;"></span>
                         </div>
                         <div class="flex-wrap-row">
-                            <div class="segmented-group" id="perf-mode-toggle" aria-label="Darstellungsmodus">
-                                <button type="button" class="seg-btn active" data-mode="value">€ Wert</button>
-                                <button type="button" class="seg-btn" data-mode="return">% Rendite</button>
+                            <div class="segmented-group" id="perf-mode-toggle">
+                                <button type="button" class="seg-btn active" data-mode="value" data-i18n="chart.mode_value">€ Wert</button>
+                                <button type="button" class="seg-btn" data-mode="return" data-i18n="chart.mode_return">% Rendite</button>
                             </div>
                             <div id="performance-chart-filters" class="segmented-group"></div>
                         </div>
@@ -867,10 +856,10 @@
                 <div class="charts-split-grid">
                     <div class="glass-card card-pad" style="display:flex;flex-direction:column;">
                         <div class="flex-between" style="margin-bottom:0.35rem;">
-                            <h3 id="allocation-chart-title" class="kpi-label">Asset-Verteilung (inkl. Cash)</h3>
-                            <button type="button" id="allocation-chart-back-btn" style="display:none;" class="btn-xs btn-teal-soft">← Zurück</button>
+                            <h3 id="allocation-chart-title" class="kpi-label" data-i18n="chart.alloc_title">Asset-Verteilung (inkl. Cash)</h3>
+                            <button type="button" id="allocation-chart-back-btn" style="display:none;" class="btn-xs btn-teal-soft" data-i18n="chart.alloc_back">← Zurück</button>
                         </div>
-                        <div id="allocation-chart-hint" class="text-dim" style="font-size:0.72rem;margin-bottom:0.6rem;">Klicke auf ein Segment für Positions-Details</div>
+                        <div id="allocation-chart-hint" class="text-dim" style="font-size:0.72rem;margin-bottom:0.6rem;" data-i18n="chart.alloc_hint">Klicke auf ein Segment für Positions-Details</div>
                         <div class="chart-wrapper-sm" style="cursor:pointer;">
                             <canvas id="allocationChart"></canvas>
                         </div>
@@ -878,8 +867,8 @@
 
                     <div class="glass-card card-pad">
                         <div class="flex-between" style="margin-bottom:0.8rem;">
-                            <h3 id="topHoldingsChart-title" class="kpi-label">Top Positionen nach Wert</h3>
-                            <span class="text-dim" style="font-size:0.72rem;">Balken anklicken für Aktivitäten</span>
+                            <h3 id="topHoldingsChart-title" class="kpi-label" data-i18n="chart.top_title">Positionen nach Wert</h3>
+                            <span class="text-dim" style="font-size:0.72rem;" data-i18n="chart.top_hint">Balken anklicken für Aktivitäten</span>
                         </div>
                         <div class="chart-wrapper-sm">
                             <canvas id="topHoldingsChart"></canvas>
@@ -891,18 +880,18 @@
                 <div class="glass-card card-pad">
                     <div class="table-toolbar">
                         <div class="flex-wrap-row">
-                            <h3 style="margin:0;font-size:1.05rem;">Bestände &amp; Positionen</h3>
+                            <h3 style="margin:0;font-size:1.05rem;" data-i18n="holdings.title">Bestände &amp; Positionen</h3>
                             <span id="holdings-count" class="pill-badge">0 Assets</span>
                         </div>
                         <div class="flex-wrap-row">
                             <div id="holdings-type-filters" class="segmented-group">
-                                <button type="button" class="seg-btn active" data-htype="ALL">Alle</button>
-                                <button type="button" class="seg-btn" data-htype="ETF">ETF</button>
-                                <button type="button" class="seg-btn" data-htype="Aktie">Aktie</button>
-                                <button type="button" class="seg-btn" data-htype="Fonds">Fonds</button>
+                                <button type="button" class="seg-btn active" data-htype="ALL" data-i18n="holdings.filter_all">Alle</button>
+                                <button type="button" class="seg-btn" data-htype="ETF" data-i18n="type.ETF">ETF</button>
+                                <button type="button" class="seg-btn" data-htype="Aktie" data-i18n="type.Aktie">Aktie</button>
+                                <button type="button" class="seg-btn" data-htype="Fonds" data-i18n="type.Fonds">Fonds</button>
                             </div>
-                            <input type="search" id="holdings-search-input" placeholder="🔍 Name, ISIN, Ticker..." style="width:13.5rem;" aria-label="Bestände durchsuchen" />
-                            <button type="button" id="export-holdings-csv-btn" class="btn-xs" title="Bestände als CSV exportieren">⬇️ CSV Export</button>
+                            <input type="search" id="holdings-search-input" data-i18n-placeholder="holdings.search_placeholder" placeholder="🔍 Name, ISIN, Ticker..." style="width:13.5rem;" />
+                            <button type="button" id="export-holdings-csv-btn" class="btn-xs" data-i18n="holdings.csv_export">⬇️ CSV Export</button>
                         </div>
                     </div>
 
@@ -910,15 +899,15 @@
                         <table id="holdings-table" class="data-table">
                             <thead>
                                 <tr>
-                                    <th class="sortable" data-sort="name">Name / ISIN <span class="sort-ind"></span></th>
-                                    <th class="sortable" data-sort="type">Typ <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="shares">Anteile <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="purchase">Einstand <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="price">Akt. Kurs <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="gain">Gewinn / Verlust <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="weight">Anteil <span class="sort-ind"></span></th>
-                                    <th class="sortable text-right" data-sort="value">Gesamtwert <span class="sort-ind">↓</span></th>
-                                    <th class="text-right">Historie</th>
+                                    <th class="sortable" data-sort="name"><span data-i18n="holdings.col_name">Name / ISIN</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable" data-sort="type"><span data-i18n="holdings.col_type">Typ</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="shares"><span data-i18n="holdings.col_shares">Anteile</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="purchase"><span data-i18n="holdings.col_purchase">Einstand</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="price"><span data-i18n="holdings.col_price">Akt. Kurs</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="gain"><span data-i18n="holdings.col_gain">Gewinn / Verlust</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="weight"><span data-i18n="holdings.col_weight">Anteil</span> <span class="sort-ind"></span></th>
+                                    <th class="sortable text-right" data-sort="value"><span data-i18n="holdings.col_value">Gesamtwert</span> <span class="sort-ind">↓</span></th>
+                                    <th class="text-right" data-i18n="holdings.col_history">Historie</th>
                                 </tr>
                             </thead>
                             <tbody id="active-holdings-tbody"></tbody>
@@ -936,8 +925,8 @@
                 <div class="glass-card card-pad">
                     <div class="subnav-bar" style="margin-bottom:1rem;">
                         <div>
-                            <h3 style="margin:0;font-size:1.05rem;">Monatlicher Dividenden- &amp; Zins-Kalender (Brutto)</h3>
-                            <div class="text-muted" style="font-size:0.78rem;">Ausschüttungen und Zinserträge pro Monat im Zeitverlauf</div>
+                            <h3 style="margin:0;font-size:1.05rem;" data-i18n="div.cal_title">Monatlicher Dividenden- &amp; Zins-Kalender (Brutto)</h3>
+                            <div class="text-muted" style="font-size:0.78rem;" data-i18n="div.cal_sub">Ausschüttungen und Zinserträge pro Monat im Zeitverlauf</div>
                         </div>
                         <div id="dividend-year-filters" class="segmented-group"></div>
                     </div>
@@ -948,11 +937,11 @@
 
                 <div class="charts-split-grid">
                     <div class="glass-card card-pad">
-                        <h3 class="kpi-label" style="margin-bottom:0.85rem;">Jahresübersicht Ausschüttungen</h3>
+                        <h3 class="kpi-label" style="margin-bottom:0.85rem;" data-i18n="div.yearly_title">Jahresübersicht Ausschüttungen</h3>
                         <div id="dividend-yearly-table" class="stack-sm"></div>
                     </div>
                     <div class="glass-card card-pad">
-                        <h3 class="kpi-label" style="margin-bottom:0.85rem;">Top Dividenden- &amp; Zinszahler</h3>
+                        <h3 class="kpi-label" style="margin-bottom:0.85rem;" data-i18n="div.top_payers_title">Top Dividenden- &amp; Zinszahler</h3>
                         <div id="dividend-top-payers" class="stack-sm"></div>
                     </div>
                 </div>
@@ -963,25 +952,25 @@
                 <div class="glass-card card-pad">
                     <div class="table-toolbar">
                         <div class="flex-wrap-row">
-                            <h3 style="margin:0;font-size:1.05rem;">Alle Transaktionen &amp; Aktivitäten</h3>
-                            <span id="all-activities-count" class="pill-badge">0 Einträge</span>
+                            <h3 style="margin:0;font-size:1.05rem;" data-i18n="act.title">Alle Transaktionen &amp; Aktivitäten</h3>
+                            <span id="all-activities-count" class="pill-badge">0</span>
                         </div>
                         <div class="flex-wrap-row">
                             <div id="activity-type-filters" class="segmented-group">
-                                <button type="button" class="seg-btn active" data-atype="ALL">Alle</button>
-                                <button type="button" class="seg-btn" data-atype="buy">Käufe</button>
-                                <button type="button" class="seg-btn" data-atype="sell">Verkäufe</button>
-                                <button type="button" class="seg-btn" data-atype="dividend">Dividenden</button>
-                                <button type="button" class="seg-btn" data-atype="interest">Zinsen</button>
+                                <button type="button" class="seg-btn active" data-atype="ALL" data-i18n="act.filter_all">Alle</button>
+                                <button type="button" class="seg-btn" data-atype="buy" data-i18n="act.filter_buy">Käufe</button>
+                                <button type="button" class="seg-btn" data-atype="sell" data-i18n="act.filter_sell">Verkäufe</button>
+                                <button type="button" class="seg-btn" data-atype="dividend" data-i18n="act.filter_div">Dividenden</button>
+                                <button type="button" class="seg-btn" data-atype="interest" data-i18n="act.filter_int">Zinsen</button>
                             </div>
-                            <input type="search" id="activities-search-input" placeholder="🔍 Asset oder ISIN..." style="width:13rem;" aria-label="Aktivitäten durchsuchen" />
-                            <button type="button" id="export-activities-csv-btn" class="btn-xs" title="Gefilterte Aktivitäten als CSV exportieren">⬇️ CSV Export</button>
+                            <input type="search" id="activities-search-input" data-i18n-placeholder="act.search_placeholder" placeholder="🔍 Asset oder ISIN..." style="width:13rem;" />
+                            <button type="button" id="export-activities-csv-btn" class="btn-xs" data-i18n="holdings.csv_export">⬇️ CSV Export</button>
                         </div>
                     </div>
 
                     <div id="portfolio-activities-container" class="table-scroll"></div>
                     <div id="activities-load-more-wrap" style="display:none;text-align:center;padding-top:1rem;">
-                        <button type="button" id="activities-load-more-btn">Weitere Aktivitäten anzeigen</button>
+                        <button type="button" id="activities-load-more-btn" data-i18n="act.load_more">Weitere Aktivitäten anzeigen</button>
                     </div>
                 </div>
             </div>
@@ -993,7 +982,7 @@
         <div class="glass-card activity-modal-card">
             <div class="modal-header">
                 <h2 id="modal-title" style="margin:0;font-size:1.05rem;">Aktivitäten</h2>
-                <button type="button" id="close-modal-btn" class="btn-icon-close" aria-label="Schließen">&times;</button>
+                <button type="button" id="close-modal-btn" class="btn-icon-close" aria-label="Close">&times;</button>
             </div>
             <div id="modal-content" style="padding:1.35rem;overflow-y:auto;"></div>
         </div>
@@ -1003,16 +992,15 @@
     <div id="settings-modal" style="display: none;" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
         <div class="glass-card settings-modal-card">
             <div class="modal-header">
-                <h2 id="settings-modal-title" style="margin:0;font-size:1.08rem;">⚙️ Benutzereinstellungen</h2>
-                <button type="button" id="close-settings-btn" class="btn-icon-close" aria-label="Einstellungen schließen">&times;</button>
+                <h2 id="settings-modal-title" style="margin:0;font-size:1.08rem;" data-i18n="settings.title">⚙️ Benutzereinstellungen</h2>
+                <button type="button" id="close-settings-btn" class="btn-icon-close" aria-label="Close">&times;</button>
             </div>
 
-            <!-- Tabs -->
             <div class="settings-tabs-bar" role="tablist">
-                <button type="button" data-tab="tab-parqet" class="settings-tab active">Parqet API</button>
-                <button type="button" data-tab="tab-passkeys" class="settings-tab">Passkeys &amp; Touch ID</button>
-                <button type="button" data-tab="tab-sso" class="settings-tab">Sicherheit &amp; Sitzungen</button>
-                <button type="button" id="admin-tab-trigger" data-tab="tab-admin" style="display: none;" class="settings-tab">Administration &amp; Logs</button>
+                <button type="button" data-tab="tab-parqet" class="settings-tab active" data-i18n="settings.tab_parqet">Parqet API</button>
+                <button type="button" data-tab="tab-passkeys" class="settings-tab" data-i18n="settings.tab_passkeys">Passkeys &amp; Touch ID</button>
+                <button type="button" data-tab="tab-sso" class="settings-tab" data-i18n="settings.tab_security">Sicherheit &amp; Sitzungen</button>
+                <button type="button" id="admin-tab-trigger" data-tab="tab-admin" style="display: none;" class="settings-tab" data-i18n="settings.tab_admin">Administration &amp; Logs</button>
             </div>
 
             <div id="settings-scroll-body" class="settings-scroll-body stack-md">
@@ -1022,34 +1010,34 @@
                 <div id="tab-parqet" class="settings-pane stack-md">
                     <div class="panel-box flex-between">
                         <div>
-                            <div class="font-semibold">Parqet OAuth-Status</div>
-                            <div id="parqet-status-label" class="text-muted" style="font-size:0.76rem;margin-top:0.15rem;">Wird geprüft...</div>
+                            <div class="font-semibold" data-i18n="settings.oauth_status">Parqet OAuth-Status</div>
+                            <div id="parqet-status-label" class="text-muted" style="font-size:0.76rem;margin-top:0.15rem;" data-i18n="settings.checking">Wird geprüft...</div>
                         </div>
                         <div class="flex-wrap-row">
-                            <a href="/parqet/connect" class="btn btn-primary btn-xs">Mit Parqet verbinden</a>
-                            <button type="button" id="disconnect-parqet-btn" style="display:none;" class="btn-danger btn-xs">Trennen</button>
+                            <a href="/parqet/connect" class="btn btn-primary btn-xs" data-i18n="settings.connect_btn">Mit Parqet verbinden</a>
+                            <button type="button" id="disconnect-parqet-btn" style="display:none;" class="btn-danger btn-xs" data-i18n="settings.disconnect_btn">Trennen</button>
                         </div>
                     </div>
 
                     <div class="panel-box stack-md">
                         <div>
-                            <label for="set-parqet-client-id" style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:0.35rem;">Parqet Client ID (UUID aus der Parqet Developer Console)</label>
+                            <label for="set-parqet-client-id" style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:0.35rem;" data-i18n="settings.client_id_label">Parqet Client ID</label>
                             <input type="text" id="set-parqet-client-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
                             <div id="env-fallback-hint" class="text-dim" style="font-size:0.73rem;margin-top:0.25rem;"></div>
                         </div>
 
                         <div>
-                            <label for="set-parqet-redirect-uri" style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:0.35rem;">Optionale eigene Redirect URI (leer lassen für automatische Erkennung)</label>
+                            <label for="set-parqet-redirect-uri" style="display:block;font-size:0.78rem;font-weight:600;margin-bottom:0.35rem;" data-i18n="settings.redirect_label">Optionale eigene Redirect URI</label>
                             <input type="url" id="set-parqet-redirect-uri" placeholder="http://192.168.178.50:4444/callback" />
-                            <div class="text-dim" style="font-size:0.73rem;margin-top:0.35rem;">Callback-URL für die Parqet Developer Console:</div>
+                            <div class="text-dim" style="font-size:0.73rem;margin-top:0.35rem;" data-i18n="settings.callback_hint">Callback-URL für die Parqet Developer Console:</div>
                             <div class="code-copy-row">
                                 <code id="detected-parqet-cb"></code>
-                                <button type="button" id="copy-parqet-cb-btn" class="btn-xs">📋 Kopieren</button>
+                                <button type="button" id="copy-parqet-cb-btn" class="btn-xs" data-i18n="settings.copy_btn">📋 Kopieren</button>
                             </div>
                         </div>
 
                         <div>
-                            <button type="button" id="save-parqet-settings-btn" class="btn-primary">Parqet API-Einstellungen speichern</button>
+                            <button type="button" id="save-parqet-settings-btn" class="btn-primary" data-i18n="settings.save_parqet">Parqet API-Einstellungen speichern</button>
                         </div>
                     </div>
                 </div>
@@ -1058,26 +1046,26 @@
                 <div id="tab-passkeys" class="settings-pane stack-md" style="display: none;">
                     <label class="panel-box flex-between" style="cursor:pointer;">
                         <div>
-                            <div class="font-semibold">Passkey / Touch ID Login erlauben</div>
-                            <div class="text-muted" style="font-size:0.76rem;">Ermöglicht schnelles, passwortloses Anmelden per Touch ID, Face ID oder Sicherheitsschlüssel.</div>
+                            <div class="font-semibold" data-i18n="settings.pk_allow_title">Passkey / Touch ID Login erlauben</div>
+                            <div class="text-muted" style="font-size:0.76rem;" data-i18n="settings.pk_allow_desc">Ermöglicht schnelles, passwortloses Anmelden per Touch ID, Face ID oder Sicherheitsschlüssel.</div>
                         </div>
                         <input type="checkbox" id="set-passkey-enabled" />
                     </label>
 
-                    <div id="passkey-https-warning" style="display: none;" class="panel-box text-amber">
-                        WebAuthn / Touch ID erfordert im Browser einen sicheren Kontext (<code>https://</code> oder <code>http://localhost</code>).
+                    <div id="passkey-https-warning" style="display: none;" class="panel-box text-amber" data-i18n="settings.pk_https_warn">
+                        WebAuthn / Touch ID erfordert im Browser einen sicheren Kontext (https:// oder http://localhost).
                     </div>
 
                     <div class="panel-box stack-sm">
-                        <div class="kpi-label">Neuen Passkey / Touch ID hinzufügen</div>
+                        <div class="kpi-label" data-i18n="settings.pk_add_title">Neuen Passkey / Touch ID hinzufügen</div>
                         <div class="flex-wrap-row">
-                            <input type="text" id="new-passkey-name" placeholder="Bezeichnung (z. B. MacBook Touch ID, iPhone)" style="flex:1;min-width:14rem;" />
-                            <button type="button" id="register-passkey-btn" class="btn-primary">+ Passkey registrieren</button>
+                            <input type="text" id="new-passkey-name" data-i18n-placeholder="settings.pk_name_placeholder" placeholder="MacBook Touch ID, iPhone" style="flex:1;min-width:14rem;" />
+                            <button type="button" id="register-passkey-btn" class="btn-primary" data-i18n="settings.pk_register_btn">+ Passkey registrieren</button>
                         </div>
                     </div>
 
                     <div>
-                        <div class="kpi-label" style="margin-bottom:0.5rem;">Registrierte Passkeys</div>
+                        <div class="kpi-label" style="margin-bottom:0.5rem;" data-i18n="settings.pk_list_title">Registrierte Passkeys</div>
                         <div id="passkeys-list" class="stack-sm"></div>
                     </div>
                 </div>
@@ -1087,139 +1075,139 @@
                     <div class="panel-box stack-sm">
                         <label class="flex-between" style="cursor:pointer;">
                             <div>
-                                <div class="font-semibold">OIDC Single Sign-On für mein Konto aktivieren</div>
-                                <div id="user-oidc-status" class="text-muted" style="font-size:0.75rem;">Optionaler Login über deinen OIDC Identity Provider.</div>
+                                <div class="font-semibold" data-i18n="settings.oidc_user_title">OIDC Single Sign-On für mein Konto aktivieren</div>
+                                <div id="user-oidc-status" class="text-muted" style="font-size:0.75rem;" data-i18n="settings.oidc_user_default">Optionaler Login über deinen OIDC Identity Provider.</div>
                             </div>
                             <input type="checkbox" id="set-user-oidc-enabled" />
                         </label>
                         <div>
-                            <label for="set-user-email" style="display:block;font-size:0.76rem;font-weight:600;margin-bottom:0.25rem;">E-Mail-Adresse (zur OIDC Konto-Zuordnung)</label>
+                            <label for="set-user-email" style="display:block;font-size:0.76rem;font-weight:600;margin-bottom:0.25rem;" data-i18n="settings.email_label">E-Mail-Adresse</label>
                             <input type="email" id="set-user-email" placeholder="name@example.com" />
                         </div>
                         <div class="flex-wrap-row" style="padding-top:0.2rem;">
-                            <button type="button" id="save-sso-user-btn" class="btn-primary btn-xs">SSO-Präferenz speichern</button>
-                            <button type="button" id="unlink-oidc-btn" style="display: none;" class="btn-xs">OIDC-Verknüpfung zurücksetzen</button>
+                            <button type="button" id="save-sso-user-btn" class="btn-primary btn-xs" data-i18n="settings.save_sso">SSO-Präferenz speichern</button>
+                            <button type="button" id="unlink-oidc-btn" style="display: none;" class="btn-xs" data-i18n="settings.unlink_oidc">OIDC-Verknüpfung zurücksetzen</button>
                         </div>
                     </div>
 
                     <div class="panel-box stack-sm">
-                        <div class="font-semibold">Lokales Passwort ändern</div>
+                        <div class="font-semibold" data-i18n="settings.pw_title">Lokales Passwort ändern</div>
                         <div class="form-grid-2">
                             <div>
-                                <label for="pw-current" class="text-muted" style="display:block;font-size:0.75rem;margin-bottom:0.25rem;">Aktuelles Passwort</label>
+                                <label for="pw-current" class="text-muted" style="display:block;font-size:0.75rem;margin-bottom:0.25rem;" data-i18n="settings.pw_current">Aktuelles Passwort</label>
                                 <div class="pw-wrap">
                                     <input type="password" id="pw-current" autocomplete="current-password" />
-                                    <button type="button" class="pw-eye-btn" data-target="pw-current" aria-label="Passwort anzeigen">👁</button>
+                                    <button type="button" class="pw-eye-btn" data-target="pw-current" data-i18n-aria="login.show_password" aria-label="Show password">👁</button>
                                 </div>
                             </div>
                             <div>
-                                <label for="pw-new" class="text-muted" style="display:block;font-size:0.75rem;margin-bottom:0.25rem;">Neues Passwort (min. 8 Zeichen)</label>
+                                <label for="pw-new" class="text-muted" style="display:block;font-size:0.75rem;margin-bottom:0.25rem;" data-i18n="settings.pw_new">Neues Passwort</label>
                                 <div class="pw-wrap">
                                     <input type="password" id="pw-new" autocomplete="new-password" />
-                                    <button type="button" class="pw-eye-btn" data-target="pw-new" aria-label="Passwort anzeigen">👁</button>
+                                    <button type="button" class="pw-eye-btn" data-target="pw-new" data-i18n-aria="login.show_password" aria-label="Show password">👁</button>
                                 </div>
                             </div>
                         </div>
                         <div>
-                            <button type="button" id="change-pw-btn" class="btn-xs">Passwort aktualisieren</button>
+                            <button type="button" id="change-pw-btn" class="btn-xs" data-i18n="settings.pw_update_btn">Passwort aktualisieren</button>
                         </div>
                     </div>
 
                     <div class="panel-box stack-sm">
                         <div class="flex-between">
                             <div>
-                                <div class="font-semibold">Aktive Browser-Sitzungen</div>
-                                <div class="text-muted" style="font-size:0.74rem;">Angemeldete Geräte und Browser für dein Benutzerkonto</div>
+                                <div class="font-semibold" data-i18n="settings.sessions_title">Aktive Browser-Sitzungen</div>
+                                <div class="text-muted" style="font-size:0.74rem;" data-i18n="settings.sessions_desc">Angemeldete Geräte und Browser für dein Benutzerkonto</div>
                             </div>
-                            <button type="button" id="revoke-other-sessions-btn" class="btn-danger btn-xs">Alle anderen abmelden</button>
+                            <button type="button" id="revoke-other-sessions-btn" class="btn-danger btn-xs" data-i18n="settings.sessions_revoke_others">Alle anderen abmelden</button>
                         </div>
                         <div id="user-sessions-list" class="stack-sm"></div>
                     </div>
                 </div>
 
-                <!-- Tab 4: Administration & Security Audit Logs (Admins only) -->
+                <!-- Tab 4: Administration & Security Audit Logs -->
                 <div id="tab-admin" class="settings-pane stack-md" style="display: none;">
                     <div class="panel-box stack-sm">
-                        <div class="font-semibold">Registrierung &amp; Globaler OIDC Identity Provider</div>
+                        <div class="font-semibold" data-i18n="settings.adm_reg_oidc_title">Registrierung &amp; Globaler OIDC Identity Provider</div>
                         <label class="flex-between" style="cursor:pointer;">
-                            <span style="font-size:0.78rem;">Offene Selbstregistrierung auf der Login-Seite erlauben</span>
+                            <span style="font-size:0.78rem;" data-i18n="settings.adm_allow_reg">Offene Selbstregistrierung auf der Login-Seite erlauben</span>
                             <input type="checkbox" id="adm-allow-reg" />
                         </label>
                         <hr style="border:0;border-top:1px solid var(--border);margin:0.5rem 0;" />
                         <label class="flex-between" style="cursor:pointer;">
-                            <span class="text-teal font-semibold" style="font-size:0.78rem;">OIDC Single Sign-On global aktivieren</span>
+                            <span class="text-teal font-semibold" style="font-size:0.78rem;" data-i18n="settings.adm_oidc_global">OIDC Single Sign-On global aktivieren</span>
                             <input type="checkbox" id="adm-oidc-enabled" />
                         </label>
                         <div class="form-grid-2">
                             <div>
-                                <label for="adm-oidc-name" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;">Anzeigename (Button)</label>
-                                <input type="text" id="adm-oidc-name" placeholder="z. B. Authentik / Keycloak / Pocket ID" />
+                                <label for="adm-oidc-name" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;" data-i18n="settings.adm_oidc_name">Anzeigename (Button)</label>
+                                <input type="text" id="adm-oidc-name" placeholder="Authentik / Keycloak / Pocket ID" />
                             </div>
                             <div>
-                                <label for="adm-oidc-scopes" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;">Scopes</label>
+                                <label for="adm-oidc-scopes" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;" data-i18n="settings.adm_oidc_scopes">Scopes</label>
                                 <input type="text" id="adm-oidc-scopes" placeholder="openid profile email" />
                             </div>
                         </div>
                         <div>
-                            <label for="adm-oidc-issuer" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;">OIDC Issuer URL (https://...)</label>
+                            <label for="adm-oidc-issuer" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;" data-i18n="settings.adm_oidc_issuer">OIDC Issuer URL (https://...)</label>
                             <input type="url" id="adm-oidc-issuer" placeholder="https://auth.example.com/application/o/parqet" />
                         </div>
                         <div class="form-grid-2">
                             <div>
-                                <label for="adm-oidc-client-id" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;">OIDC Client ID</label>
+                                <label for="adm-oidc-client-id" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;" data-i18n="settings.adm_oidc_cid">OIDC Client ID</label>
                                 <input type="text" id="adm-oidc-client-id" />
                             </div>
                             <div>
-                                <label for="adm-oidc-client-secret" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;">OIDC Client Secret</label>
-                                <input type="password" id="adm-oidc-client-secret" placeholder="Leer lassen zum Behalten" />
+                                <label for="adm-oidc-client-secret" class="text-muted" style="display:block;font-size:0.74rem;margin-bottom:0.2rem;" data-i18n="settings.adm_oidc_secret">OIDC Client Secret</label>
+                                <input type="password" id="adm-oidc-client-secret" />
                             </div>
                         </div>
                         <label id="adm-clear-secret-row" class="flex-wrap-row" style="display:none;cursor:pointer;font-size:0.74rem;color:var(--text-muted);">
-                            <input type="checkbox" id="adm-clear-oidc-secret" /> Gespeichertes OIDC Client Secret löschen
+                            <input type="checkbox" id="adm-clear-oidc-secret" /> <span data-i18n="settings.adm_clear_secret">Gespeichertes OIDC Client Secret löschen</span>
                         </label>
                         <div>
-                            <div class="text-dim" style="font-size:0.73rem;">OIDC Redirect URI für Identity Provider:</div>
+                            <div class="text-dim" style="font-size:0.73rem;" data-i18n="settings.adm_oidc_cb_hint">OIDC Redirect URI für Identity Provider:</div>
                             <div class="code-copy-row">
                                 <code id="detected-oidc-cb"></code>
-                                <button type="button" id="copy-oidc-cb-btn" class="btn-xs">📋 Kopieren</button>
+                                <button type="button" id="copy-oidc-cb-btn" class="btn-xs" data-i18n="settings.copy_btn">📋 Kopieren</button>
                             </div>
                         </div>
                         <div>
-                            <button type="button" id="save-admin-settings-btn" class="btn-primary btn-xs">Admin- &amp; OIDC-Konfiguration speichern</button>
+                            <button type="button" id="save-admin-settings-btn" class="btn-primary btn-xs" data-i18n="settings.adm_save_btn">Admin- &amp; OIDC-Konfiguration speichern</button>
                         </div>
                     </div>
 
                     <div class="panel-box stack-sm">
-                        <div class="font-semibold">Benutzerverwaltung</div>
+                        <div class="font-semibold" data-i18n="settings.adm_users_title">Benutzerverwaltung</div>
                         <div id="admin-users-list" class="stack-sm"></div>
                         <hr style="border:0;border-top:1px solid var(--border);margin:0.5rem 0;" />
-                        <div style="font-size:0.78rem;font-weight:600;">Neuen Benutzer anlegen</div>
+                        <div style="font-size:0.78rem;font-weight:600;" data-i18n="settings.adm_new_user_title">Neuen Benutzer anlegen</div>
                         <div class="form-grid-3">
-                            <input type="text" id="adm-new-username" placeholder="Benutzername" />
-                            <input type="email" id="adm-new-email" placeholder="E-Mail (optional)" />
-                            <input type="password" id="adm-new-password" placeholder="Passwort (min. 8 Z.)" />
+                            <input type="text" id="adm-new-username" data-i18n-placeholder="settings.adm_username_ph" placeholder="Benutzername" />
+                            <input type="email" id="adm-new-email" data-i18n-placeholder="settings.adm_email_ph" placeholder="E-Mail" />
+                            <input type="password" id="adm-new-password" data-i18n-placeholder="settings.adm_pw_ph" placeholder="Passwort" />
                         </div>
                         <div class="flex-between" style="padding-top:0.25rem;">
                             <label class="flex-wrap-row" style="font-size:0.76rem;cursor:pointer;">
-                                <input type="checkbox" id="adm-new-is-admin" /> Administratorrechte
+                                <input type="checkbox" id="adm-new-is-admin" /> <span data-i18n="settings.adm_is_admin">Administratorrechte</span>
                             </label>
-                            <button type="button" id="adm-create-user-btn" class="btn-xs">+ Benutzer erstellen</button>
+                            <button type="button" id="adm-create-user-btn" class="btn-xs" data-i18n="settings.adm_create_user_btn">+ Benutzer erstellen</button>
                         </div>
                     </div>
 
                     <div class="panel-box stack-sm">
                         <div class="flex-between">
                             <div>
-                                <div class="font-semibold">Sicherheits- &amp; Audit-Protokoll</div>
-                                <div class="text-muted" style="font-size:0.73rem;">Letzte Authentifizierungs-, Admin- und Systemereignisse</div>
+                                <div class="font-semibold" data-i18n="settings.adm_logs_title">Sicherheits- &amp; Audit-Protokoll</div>
+                                <div class="text-muted" style="font-size:0.73rem;" data-i18n="settings.adm_logs_desc">Letzte Authentifizierungs-, Admin- und Systemereignisse</div>
                             </div>
                             <div class="flex-wrap-row">
                                 <select id="admin-log-level-filter" class="control-select" style="padding:0.28rem 1.7rem 0.28rem 0.55rem;font-size:0.73rem;">
-                                    <option value="ALL">Alle (INFO+)</option>
-                                    <option value="WARNING">Warnungen &amp; Fehler</option>
-                                    <option value="ERROR">Nur Fehler</option>
+                                    <option value="ALL" data-i18n="settings.adm_logs_all">Alle (INFO+)</option>
+                                    <option value="WARNING" data-i18n="settings.adm_logs_warn">Warnungen &amp; Fehler</option>
+                                    <option value="ERROR" data-i18n="settings.adm_logs_err">Nur Fehler</option>
                                 </select>
-                                <button type="button" id="refresh-admin-logs-btn" class="btn-xs">🔄 Logs laden</button>
+                                <button type="button" id="refresh-admin-logs-btn" class="btn-xs" data-i18n="settings.adm_logs_reload">🔄 Logs laden</button>
                             </div>
                         </div>
                         <div id="admin-audit-logs" class="audit-log-box font-mono"></div>
@@ -1232,16 +1220,19 @@
     <!-- Reusable Safety Confirmation Dialog -->
     <div id="confirm-modal" style="display:none;" class="modal-backdrop modal-backdrop-top" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title">
         <div class="glass-card confirm-modal-card stack-md">
-            <h3 id="confirm-modal-title" style="margin:0;font-size:1.05rem;">Aktion bestätigen</h3>
+            <h3 id="confirm-modal-title" style="margin:0;font-size:1.05rem;">Confirm</h3>
             <p id="confirm-modal-message" class="text-muted" style="margin:0;font-size:0.86rem;"></p>
             <div class="flex-wrap-row" style="justify-content:flex-end;">
-                <button type="button" id="confirm-cancel-btn">Abbrechen</button>
-                <button type="button" id="confirm-accept-btn" class="btn-danger">Bestätigen</button>
+                <button type="button" id="confirm-cancel-btn" data-i18n="confirm.cancel">Abbrechen</button>
+                <button type="button" id="confirm-accept-btn" class="btn-danger" data-i18n="confirm.accept">Bestätigen</button>
             </div>
         </div>
     </div>
 
     <script nonce="{{CSP_NONCE}}">
+        const I18n = window.ParqetI18n;
+        const t = I18n.t;
+
         // --- State ---
         let currentUserProfile = null;
         let allPortfolios = [];
@@ -1251,11 +1242,13 @@
         let currentCashValue = 0;
         let currentPortfolioActivities = null;
         let currentDividendCalendar = null;
+        let lastTimestampState = null; // { epochSec, cached }
 
         let activeSubtab = 'subtab-overview';
         let activeInterval = 'max';
         let activePerfMode = 'value'; // 'value' | 'return'
         let lastPerfSeries = [];
+        let lastPerfSummary = null;
 
         let holdingsSort = { key: 'value', dir: 'desc' };
         let holdingsTypeFilter = 'ALL';
@@ -1276,7 +1269,24 @@
         const colorPalette = ['#009991', '#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#0ea5e9', '#eab308', '#6366f1', '#f43f5e', '#84cc16', '#14b8a6'];
         let assetColorMap = {};
 
-        // --- Utility & Formatting Helpers ---
+        // Initialize Language Selector
+        const langSwitcher = document.getElementById('lang-switcher');
+        I18n.populateLanguageSelect(langSwitcher);
+        I18n.applyDom(document);
+
+        langSwitcher.addEventListener('change', async () => {
+            const nextLang = I18n.setLang(langSwitcher.value, true);
+            rerenderAllActiveViews();
+            try {
+                await fetch('/api/user/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language: nextLang }),
+                });
+            } catch {}
+        });
+
+        // --- Utility & Locale-Aware Formatting Helpers ---
         function escapeHtml(value) {
             return String(value ?? '')
                 .replace(/&/g, '&amp;')
@@ -1307,13 +1317,17 @@
         }
 
         function formatCurrency(value) {
-            return Number(value || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+            return Number(value || 0).toLocaleString(I18n.getLocale(), { style: 'currency', currency: 'EUR' });
         }
 
         function formatSignedCurrency(value) {
             const num = Number(value || 0);
             const sign = num > 0 ? '+' : '';
             return sign + formatCurrency(num);
+        }
+
+        function formatNumber(value, maxDecimals = 4) {
+            return Number(value || 0).toLocaleString(I18n.getLocale(), { maximumFractionDigits: maxDecimals });
         }
 
         function formatPercentage(value, alreadyPercent = false) {
@@ -1324,21 +1338,38 @@
             if (pct > 0.004) { colorClass = 'text-emerald'; pillClass = 'pill-emerald'; arrow = '↑'; }
             else if (pct < -0.004) { colorClass = 'text-red'; pillClass = 'pill-red'; arrow = '↓'; }
             return {
-                value: pct.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %',
+                value: pct.toLocaleString(I18n.getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %',
                 color: colorClass,
                 pill: pillClass,
                 arrow: arrow
             };
         }
 
+        function localizeAssetType(canonicalType) {
+            return t(`type.${canonicalType}`) !== `type.${canonicalType}`
+                ? t(`type.${canonicalType}`)
+                : canonicalType;
+        }
+
+        function renderTimestampBadge() {
+            if (!lastTimestampState) return;
+            const badge = document.getElementById('last-updated-badge');
+            const dt = new Date(lastTimestampState.epochSec * 1000);
+            const timeStr = dt.toLocaleTimeString(I18n.getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            badge.textContent = lastTimestampState.cached
+                ? t('header.updated_cached', { time: timeStr })
+                : t('header.updated_at', { time: timeStr });
+            badge.style.display = 'inline-flex';
+        }
+
         function updateTimestampBadge(res) {
             const rawTs = res?.headers?.get('x-fetched-at');
             const cached = res?.headers?.get('x-cache-hit') === 'true';
-            const badge = document.getElementById('last-updated-badge');
-            const dt = rawTs ? new Date(Number(rawTs) * 1000) : new Date();
-            const timeStr = dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            badge.textContent = cached ? `🕒 Stand: ${timeStr} (Cache)` : `🕒 Stand: ${timeStr}`;
-            badge.style.display = 'inline-flex';
+            lastTimestampState = {
+                epochSec: rawTs ? Number(rawTs) : Math.floor(Date.now() / 1000),
+                cached,
+            };
+            renderTimestampBadge();
         }
 
         async function withButtonLoading(btn, loadingText, fn) {
@@ -1357,7 +1388,7 @@
         function askConfirmation(title, message, confirmLabel, onConfirm) {
             document.getElementById('confirm-modal-title').textContent = title;
             document.getElementById('confirm-modal-message').textContent = message;
-            document.getElementById('confirm-accept-btn').textContent = confirmLabel || 'Bestätigen';
+            document.getElementById('confirm-accept-btn').textContent = confirmLabel || t('confirm.accept');
             pendingConfirmAction = onConfirm;
             document.getElementById('confirm-modal').style.display = 'flex';
         }
@@ -1381,11 +1412,10 @@
             if (!text) return;
             try {
                 await navigator.clipboard.writeText(text);
-                const prev = btn.textContent;
-                btn.textContent = '✓ Kopiert';
-                setTimeout(() => { btn.textContent = prev; }, 1600);
+                btn.textContent = t('settings.copied');
+                setTimeout(() => { btn.textContent = t('settings.copy_btn'); }, 1600);
             } catch {
-                showSettingsFeedback('Kopieren nicht unterstützt – bitte manuell markieren.', true);
+                showSettingsFeedback(t('settings.copy_failed'), true);
             }
         }
 
@@ -1409,10 +1439,15 @@
         }
 
         // --- Privacy Mode ---
+        function updatePrivacyButtonLabel() {
+            document.getElementById('privacy-toggle-btn').textContent = isPrivacyMode()
+                ? t('header.values_private')
+                : t('header.values_show');
+        }
+
         function applyPrivacyMode(enabled) {
             document.body.classList.toggle('privacy-mode', enabled);
-            const btn = document.getElementById('privacy-toggle-btn');
-            btn.textContent = enabled ? '🙈 Privat' : '👁 Werte';
+            updatePrivacyButtonLabel();
             try { localStorage.setItem('parqet_privacy_mode', enabled ? '1' : '0'); } catch {}
             if (performanceChartInstance) performanceChartInstance.update();
             if (topHoldingsChartInstance) topHoldingsChartInstance.update();
@@ -1424,8 +1459,45 @@
         });
 
         try {
-            if (localStorage.getItem('parqet_privacy_mode') === '1') applyPrivacyMode(true);
-        } catch {}
+            applyPrivacyMode(localStorage.getItem('parqet_privacy_mode') === '1');
+        } catch {
+            updatePrivacyButtonLabel();
+        }
+
+        // --- Live Re-Render on Language Change ---
+        function updateHeaderTitle() {
+            const titleEl = document.getElementById('page-title');
+            if (!currentPortfolio.id) {
+                titleEl.textContent = t('header.title_default');
+            } else if (currentPortfolio.id === 'all') {
+                titleEl.textContent = t('header.all_portfolios');
+            } else {
+                titleEl.textContent = t('header.portfolio_prefix', { name: currentPortfolio.name });
+            }
+        }
+
+        function rerenderAllActiveViews() {
+            updatePrivacyButtonLabel();
+            updateHeaderTitle();
+            updateHeaderPortfolioSwitcher();
+            renderTimestampBadge();
+            if (currentUserProfile) populateProfileDom(currentUserProfile);
+            if (document.getElementById('parqet-connect-card').style.display !== 'none') {
+                showParqetOnboarding();
+            }
+            if (allPortfolios.length > 0) {
+                renderPortfoliosOverviewDom();
+            }
+            if (currentDetailData && currentPortfolio.id) {
+                renderKpiSummaryCards(currentDetailData);
+                renderHoldingsTable();
+                renderCharts(currentHoldings, currentCashValue);
+                rebuildPerformanceIntervalButtonsOnly();
+                drawPerformanceChartFromSeries(lastPerfSeries, activeInterval, lastPerfSummary);
+                if (currentDividendCalendar) renderDividendCalendarView();
+                if (Array.isArray(currentPortfolioActivities)) renderPortfolioActivitiesExplorer();
+            }
+        }
 
         // --- URL Hash / Browser History State ---
         function parseHashRoute() {
@@ -1475,7 +1547,7 @@
         });
 
         function resolvePortfolioName(pid) {
-            if (pid === 'all') return 'Alle Portfolios (Gesamt)';
+            if (pid === 'all') return t('header.all_portfolios');
             const found = allPortfolios.find(p => String(p.id) === String(pid));
             return found?.name || pid;
         }
@@ -1489,13 +1561,13 @@
             sel.innerHTML = '';
             const optOverview = document.createElement('option');
             optOverview.value = '';
-            optOverview.textContent = '📋 Portfolio-Übersicht';
+            optOverview.textContent = t('header.portfolio_overview');
             sel.appendChild(optOverview);
 
             if (allPortfolios.length > 1) {
                 const optAll = document.createElement('option');
                 optAll.value = 'all';
-                optAll.textContent = `📊 Alle Portfolios (${allPortfolios.length})`;
+                optAll.textContent = t('header.all_portfolios_count', { count: allPortfolios.length });
                 sel.appendChild(optAll);
             }
             allPortfolios.forEach(p => {
@@ -1527,7 +1599,7 @@
         }
 
         function describeUserAgent(ua) {
-            if (!ua) return 'Browser-Sitzung';
+            if (!ua) return t('settings.session_browser');
             let browser = 'Browser';
             if (ua.includes('Firefox')) browser = 'Firefox';
             else if (ua.includes('Edg/')) browser = 'Edge';
@@ -1539,19 +1611,10 @@
             else if (ua.includes('Android')) os = 'Android';
             else if (ua.includes('Windows')) os = 'Windows';
             else if (ua.includes('Linux')) os = 'Linux';
-            return os ? `${browser} auf ${os}` : browser;
+            return os ? t('settings.session_on', { browser, os }) : browser;
         }
 
-        async function loadUserProfile() {
-            const res = await fetch('/api/user/me');
-            if (res.status === 401) {
-                window.location.href = '/login';
-                return null;
-            }
-            if (!res.ok) return null;
-            const data = await res.json();
-            currentUserProfile = data;
-
+        function populateProfileDom(data) {
             const u = data.user;
             document.getElementById('user-badge').textContent = u.is_admin
                 ? `👤 ${u.username} (Admin)`
@@ -1561,21 +1624,21 @@
             document.getElementById('set-parqet-redirect-uri').value = u.parqet_redirect_uri || '';
             document.getElementById('detected-parqet-cb').textContent = data.detected_parqet_callback_url || '';
             document.getElementById('env-fallback-hint').textContent = (!u.parqet_client_id && u.has_env_parqet_fallback)
-                ? 'Aktuell wird die Standard-Client-ID aus der .env-Datei verwendet.'
+                ? t('settings.env_fallback_hint')
                 : '';
 
             const statusLbl = document.getElementById('parqet-status-label');
             const discBtn = document.getElementById('disconnect-parqet-btn');
             if (u.parqet_connected) {
-                statusLbl.textContent = 'Verbunden & aktiv (OAuth-Tokens verschlüsselt gespeichert)';
+                statusLbl.textContent = t('settings.status_connected');
                 statusLbl.className = 'text-emerald';
                 discBtn.style.display = 'inline-flex';
             } else if (u.parqet_configured) {
-                statusLbl.textContent = 'Client ID hinterlegt – klicke auf „Mit Parqet verbinden“ zur Autorisierung.';
+                statusLbl.textContent = t('settings.status_configured');
                 statusLbl.className = 'text-amber';
                 discBtn.style.display = 'none';
             } else {
-                statusLbl.textContent = 'Noch keine Parqet Client ID hinterlegt.';
+                statusLbl.textContent = t('settings.status_empty');
                 statusLbl.className = 'text-muted';
                 discBtn.style.display = 'none';
             }
@@ -1590,8 +1653,10 @@
             document.getElementById('set-user-oidc-enabled').checked = !!u.oidc_enabled;
             document.getElementById('set-user-email').value = u.email || '';
             document.getElementById('user-oidc-status').textContent = data.global_oidc_enabled
-                ? (u.oidc_linked ? `Verknüpft mit ${data.global_oidc_provider_name}` : `Aktiv (${data.global_oidc_provider_name}) – Zuordnung beim nächsten SSO-Login per E-Mail/Benutzername.`)
-                : 'Hinweis: Der Administrator hat noch keinen globalen OIDC-Provider aktiviert.';
+                ? (u.oidc_linked
+                    ? t('settings.oidc_linked_to', { provider: data.global_oidc_provider_name })
+                    : t('settings.oidc_active_unlinked', { provider: data.global_oidc_provider_name }))
+                : t('settings.oidc_not_configured');
             document.getElementById('unlink-oidc-btn').style.display = u.oidc_linked ? 'inline-flex' : 'none';
 
             const adminTrigger = document.getElementById('admin-tab-trigger');
@@ -1608,13 +1673,31 @@
                 document.getElementById('adm-clear-oidc-secret').checked = false;
                 document.getElementById('adm-clear-secret-row').style.display = adm.oidc_has_client_secret ? 'flex' : 'none';
                 document.getElementById('adm-oidc-client-secret').placeholder = adm.oidc_has_client_secret
-                    ? '•••••••• (Gespeichert – leer lassen zum Behalten)'
-                    : 'OIDC Client Secret eingeben';
+                    ? t('settings.adm_secret_saved')
+                    : t('settings.adm_secret_enter');
                 document.getElementById('detected-oidc-cb').textContent = data.detected_oidc_callback_url || '';
                 renderAdminUsers(data.users || [], u.id);
             } else {
                 adminTrigger.style.display = 'none';
             }
+        }
+
+        async function loadUserProfile(syncSavedLang = false) {
+            const res = await fetch('/api/user/me');
+            if (res.status === 401) {
+                window.location.href = '/login';
+                return null;
+            }
+            if (!res.ok) return null;
+            const data = await res.json();
+            currentUserProfile = data;
+
+            if (syncSavedLang && data.user?.language && I18n.LANGUAGES[data.user.language]) {
+                I18n.setLang(data.user.language, true);
+                langSwitcher.value = data.user.language;
+                updatePrivacyButtonLabel();
+            }
+            populateProfileDom(data);
             return data;
         }
 
@@ -1622,33 +1705,35 @@
             const container = document.getElementById('passkeys-list');
             container.innerHTML = '';
             if (!passkeys.length) {
-                container.innerHTML = '<div class="text-dim" style="font-size:0.78rem;padding:0.35rem 0;">Noch keine Passkeys registriert.</div>';
+                container.innerHTML = `<div class="text-dim" style="font-size:0.78rem;padding:0.35rem 0;">${escapeHtml(t('settings.pk_none'))}</div>`;
                 return;
             }
             passkeys.forEach(pk => {
                 const row = document.createElement('div');
                 row.className = 'panel-box flex-between';
-                const created = new Date(pk.created_at * 1000).toLocaleDateString('de-DE');
-                const used = pk.last_used_at ? ` · Zuletzt genutzt: ${new Date(pk.last_used_at * 1000).toLocaleDateString('de-DE')}` : '';
+                const created = new Date(pk.created_at * 1000).toLocaleDateString(I18n.getLocale());
+                const used = pk.last_used_at
+                    ? t('settings.pk_last_used', { date: new Date(pk.last_used_at * 1000).toLocaleDateString(I18n.getLocale()) })
+                    : '';
                 row.innerHTML = `
                     <div>
                         <div class="font-semibold" style="font-size:0.8rem;">🔑 ${escapeHtml(pk.name)}</div>
-                        <div class="text-dim" style="font-size:0.73rem;">Erstellt: ${escapeHtml(created)}${escapeHtml(used)}</div>
+                        <div class="text-dim" style="font-size:0.73rem;">${escapeHtml(t('settings.pk_created', { date: created }) + used)}</div>
                     </div>
                 `;
                 const delBtn = document.createElement('button');
                 delBtn.type = 'button';
                 delBtn.className = 'btn-danger btn-xs';
-                delBtn.textContent = 'Entfernen';
+                delBtn.textContent = t('settings.pk_remove');
                 delBtn.addEventListener('click', () => {
                     askConfirmation(
-                        'Passkey entfernen?',
-                        `Möchtest du den Passkey „${pk.name}“ wirklich dauerhaft entfernen?`,
-                        'Passkey entfernen',
+                        t('confirm.pk_title'),
+                        t('confirm.pk_msg', { name: pk.name }),
+                        t('settings.pk_remove'),
                         async () => {
                             const res = await fetch(`/api/auth/passkeys/${pk.id}`, { method: 'DELETE' });
                             if (res.ok) {
-                                showSettingsFeedback('Passkey entfernt.');
+                                showSettingsFeedback(t('settings.fb_pk_removed'));
                                 await loadUserProfile();
                             }
                         }
@@ -1666,7 +1751,7 @@
             document.getElementById('revoke-other-sessions-btn').style.display = otherCount > 0 ? 'inline-flex' : 'none';
 
             if (!sessions.length) {
-                container.innerHTML = '<div class="text-dim" style="font-size:0.76rem;">Keine aktiven Sitzungen.</div>';
+                container.innerHTML = `<div class="text-dim" style="font-size:0.76rem;">${escapeHtml(t('settings.sessions_none'))}</div>`;
                 return;
             }
             sessions.forEach(sess => {
@@ -1675,26 +1760,26 @@
                 row.style.padding = '0.5rem 0.65rem';
                 row.style.borderRadius = '0.6rem';
                 row.style.background = 'rgba(255,255,255,0.03)';
-                const seen = new Date(sess.last_seen_at * 1000).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+                const seen = new Date(sess.last_seen_at * 1000).toLocaleString(I18n.getLocale(), { dateStyle: 'short', timeStyle: 'short' });
                 const label = describeUserAgent(sess.user_agent);
                 row.innerHTML = `
                     <div style="min-width:0;">
                         <div class="font-semibold" style="font-size:0.78rem;">
                             💻 ${escapeHtml(label)}
-                            ${sess.is_current ? '<span class="pill-badge pill-emerald" style="margin-left:0.35rem;padding:0.1rem 0.45rem;font-size:0.68rem;">Aktuell</span>' : ''}
+                            ${sess.is_current ? `<span class="pill-badge pill-emerald" style="margin-left:0.35rem;padding:0.1rem 0.45rem;font-size:0.68rem;">${escapeHtml(t('settings.session_current'))}</span>` : ''}
                         </div>
-                        <div class="text-dim" style="font-size:0.71rem;">IP: ${escapeHtml(sess.ip_address)} · Aktiv: ${escapeHtml(seen)}</div>
+                        <div class="text-dim" style="font-size:0.71rem;">${escapeHtml(t('settings.session_active', { ip: sess.ip_address, time: seen }))}</div>
                     </div>
                 `;
                 if (!sess.is_current) {
                     const revBtn = document.createElement('button');
                     revBtn.type = 'button';
                     revBtn.className = 'btn-danger btn-xs';
-                    revBtn.textContent = 'Beenden';
+                    revBtn.textContent = t('settings.session_end');
                     revBtn.addEventListener('click', async () => {
                         const res = await fetch(`/api/user/sessions/${sess.session_ref}`, { method: 'DELETE' });
                         if (res.ok) {
-                            showSettingsFeedback('Sitzung beendet.');
+                            showSettingsFeedback(t('settings.fb_session_ended'));
                             await loadUserProfile();
                         }
                     });
@@ -1716,8 +1801,8 @@
                 const badges = [
                     u.is_admin ? 'Admin' : 'User',
                     `${u.passkey_count} Passkey(s)`,
-                    u.oidc_enabled ? 'OIDC an' : 'OIDC aus',
-                    u.parqet_connected ? 'Parqet verbunden' : 'Parqet getrennt',
+                    u.oidc_enabled ? t('settings.adm_oidc_on') : t('settings.adm_oidc_off'),
+                    u.parqet_connected ? t('settings.adm_parqet_on') : t('settings.adm_parqet_off'),
                 ].join(' · ');
                 row.innerHTML = `
                     <div>
@@ -1730,16 +1815,16 @@
                     const delBtn = document.createElement('button');
                     delBtn.type = 'button';
                     delBtn.className = 'btn-danger btn-xs';
-                    delBtn.textContent = 'Löschen';
+                    delBtn.textContent = t('settings.adm_delete_user');
                     delBtn.addEventListener('click', () => {
                         askConfirmation(
-                            'Benutzer löschen?',
-                            `Soll das Benutzerkonto „${u.username}“ inklusive aller gespeicherten Tokens und Passkeys unwiderruflich gelöscht werden?`,
-                            'Benutzer löschen',
+                            t('confirm.user_title'),
+                            t('confirm.user_msg', { name: u.username }),
+                            t('settings.adm_delete_user'),
                             async () => {
                                 const res = await fetch(`/api/admin/users/${u.id}`, { method: 'DELETE' });
                                 if (res.ok) {
-                                    showSettingsFeedback(`Benutzer ${u.username} gelöscht.`);
+                                    showSettingsFeedback(t('settings.fb_user_deleted', { name: u.username }));
                                     await loadUserProfile();
                                 }
                             }
@@ -1757,13 +1842,13 @@
             const box = document.getElementById('admin-audit-logs');
             const res = await fetch(`/api/admin/logs?level=${encodeURIComponent(level)}&limit=80`);
             if (!res.ok) {
-                box.innerHTML = '<div class="text-red">Protokoll konnte nicht geladen werden.</div>';
+                box.innerHTML = `<div class="text-red">${escapeHtml(t('settings.adm_logs_failed'))}</div>`;
                 return;
             }
             const data = await res.json();
             const logs = data.logs || [];
             if (!logs.length) {
-                box.innerHTML = '<div class="text-dim">Keine Einträge für diesen Filter vorhanden.</div>';
+                box.innerHTML = `<div class="text-dim">${escapeHtml(t('settings.adm_logs_empty'))}</div>`;
                 return;
             }
             box.innerHTML = logs.map(entry => {
@@ -1835,7 +1920,7 @@
         document.getElementById('admin-log-level-filter').addEventListener('change', loadAdminAuditLogs);
 
         document.getElementById('save-parqet-settings-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Speichert...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.saving'), async () => {
                 const cid = document.getElementById('set-parqet-client-id').value.trim();
                 const redir = document.getElementById('set-parqet-redirect-uri').value.trim();
                 const res = await fetch('/api/user/settings', {
@@ -1844,8 +1929,8 @@
                     body: JSON.stringify({ parqet_client_id: cid, parqet_redirect_uri: redir }),
                 });
                 const body = await res.json().catch(() => ({}));
-                if (!res.ok) return showSettingsFeedback(body.detail || 'Speichern fehlgeschlagen.', true);
-                showSettingsFeedback('Parqet API-Zugangsdaten gespeichert.');
+                if (!res.ok) return showSettingsFeedback(body.detail || t('settings.fb_save_failed'), true);
+                showSettingsFeedback(t('settings.fb_parqet_saved'));
                 await loadUserProfile();
                 loadPortfolios(true);
             });
@@ -1853,13 +1938,13 @@
 
         document.getElementById('disconnect-parqet-btn').addEventListener('click', () => {
             askConfirmation(
-                'Parqet-Verbindung trennen?',
-                'Deine gespeicherten Parqet OAuth-Tokens werden gelöscht. Du kannst dein Konto jederzeit wieder neu verbinden.',
-                'Verbindung trennen',
+                t('confirm.parqet_title'),
+                t('confirm.parqet_msg'),
+                t('settings.disconnect_btn'),
                 async () => {
                     const res = await fetch('/api/parqet/disconnect', { method: 'POST' });
                     if (res.ok) {
-                        showSettingsFeedback('Parqet-Verbindung getrennt.');
+                        showSettingsFeedback(t('settings.fb_parqet_disconnected'));
                         await loadUserProfile();
                         loadPortfolios(true);
                     }
@@ -1873,18 +1958,18 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ passkey_enabled: evt.target.checked }),
             });
-            if (res.ok) showSettingsFeedback('Passkey-Einstellung aktualisiert.');
+            if (res.ok) showSettingsFeedback(t('settings.fb_pk_updated'));
         });
 
         document.getElementById('register-passkey-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Warte auf Touch ID...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.pk_waiting'), async () => {
                 if (!window.isSecureContext || !window.PublicKeyCredential) {
-                    return showSettingsFeedback('Passkeys erfordern HTTPS oder http://localhost.', true);
+                    return showSettingsFeedback(t('login.err_https_required'), true);
                 }
                 try {
                     const optRes = await fetch('/api/auth/passkeys/register/options', { method: 'POST' });
                     const optData = await optRes.json();
-                    if (!optRes.ok) throw new Error(optData.detail || 'Fehler beim Starten der Registrierung.');
+                    if (!optRes.ok) throw new Error(optData.detail || t('settings.fb_save_failed'));
 
                     const publicKey = optData.publicKey;
                     publicKey.challenge = b64urlToBytes(publicKey.challenge);
@@ -1897,7 +1982,7 @@
                     }
 
                     const cred = await navigator.credentials.create({ publicKey });
-                    if (!cred) throw new Error('Kein Passkey erstellt.');
+                    if (!cred) throw new Error(t('login.err_no_passkey_resp'));
 
                     const pkName = document.getElementById('new-passkey-name').value.trim() || 'Passkey / Touch ID';
                     const verRes = await fetch('/api/auth/passkeys/register/verify', {
@@ -1918,21 +2003,21 @@
                         }),
                     });
                     const verBody = await verRes.json().catch(() => ({}));
-                    if (!verRes.ok) throw new Error(verBody.detail || 'Passkey-Prüfung fehlgeschlagen.');
+                    if (!verRes.ok) throw new Error(verBody.detail || t('settings.fb_save_failed'));
 
                     document.getElementById('new-passkey-name').value = '';
-                    showSettingsFeedback('Passkey / Touch ID erfolgreich registriert!');
+                    showSettingsFeedback(t('settings.fb_pk_registered'));
                     await loadUserProfile();
                 } catch (err) {
                     if (err.name !== 'NotAllowedError') {
-                        showSettingsFeedback(err.message || 'Passkey-Registrierung fehlgeschlagen.', true);
+                        showSettingsFeedback(err.message || t('settings.fb_save_failed'), true);
                     }
                 }
             });
         });
 
         document.getElementById('save-sso-user-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Speichert...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.saving'), async () => {
                 const res = await fetch('/api/user/settings', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
@@ -1942,17 +2027,17 @@
                     }),
                 });
                 const body = await res.json().catch(() => ({}));
-                if (!res.ok) return showSettingsFeedback(body.detail || 'Fehler beim Speichern.', true);
-                showSettingsFeedback('SSO-Einstellungen gespeichert.');
+                if (!res.ok) return showSettingsFeedback(body.detail || t('settings.fb_save_failed'), true);
+                showSettingsFeedback(t('settings.fb_sso_saved'));
                 await loadUserProfile();
             });
         });
 
         document.getElementById('unlink-oidc-btn').addEventListener('click', () => {
             askConfirmation(
-                'OIDC-Verknüpfung zurücksetzen?',
-                'Die bestehende OIDC-Subjekt-Bindung wird aufgehoben und beim nächsten SSO-Login neu anhand deiner E-Mail zugeordnet.',
-                'Zurücksetzen',
+                t('confirm.oidc_title'),
+                t('confirm.oidc_msg'),
+                t('settings.unlink_oidc'),
                 async () => {
                     const res = await fetch('/api/user/settings', {
                         method: 'PUT',
@@ -1960,7 +2045,7 @@
                         body: JSON.stringify({ unlink_oidc: true }),
                     });
                     if (res.ok) {
-                        showSettingsFeedback('OIDC-Subjekt-Verknüpfung zurückgesetzt.');
+                        showSettingsFeedback(t('settings.fb_oidc_unlinked'));
                         await loadUserProfile();
                     }
                 }
@@ -1968,7 +2053,7 @@
         });
 
         document.getElementById('change-pw-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Aktualisiert...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.updating'), async () => {
                 const cur = document.getElementById('pw-current').value;
                 const nw = document.getElementById('pw-new').value;
                 const res = await fetch('/api/user/password', {
@@ -1977,23 +2062,23 @@
                     body: JSON.stringify({ current_password: cur, new_password: nw }),
                 });
                 const body = await res.json().catch(() => ({}));
-                if (!res.ok) return showSettingsFeedback(body.detail || 'Passwortänderung fehlgeschlagen.', true);
+                if (!res.ok) return showSettingsFeedback(body.detail || t('settings.fb_save_failed'), true);
                 document.getElementById('pw-current').value = '';
                 document.getElementById('pw-new').value = '';
-                showSettingsFeedback('Passwort erfolgreich aktualisiert.');
+                showSettingsFeedback(t('settings.fb_pw_changed'));
             });
         });
 
         document.getElementById('revoke-other-sessions-btn').addEventListener('click', () => {
             askConfirmation(
-                'Alle anderen Sitzungen abmelden?',
-                'Alle anderen Browser und Geräte werden sofort abgemeldet. Deine aktuelle Sitzung bleibt aktiv.',
-                'Andere abmelden',
+                t('confirm.sess_title'),
+                t('confirm.sess_msg'),
+                t('settings.sessions_revoke_others'),
                 async () => {
                     const res = await fetch('/api/user/sessions/revoke-others', { method: 'POST' });
                     if (res.ok) {
                         const data = await res.json();
-                        showSettingsFeedback(`${data.revoked || 0} andere Sitzung(en) abgemeldet.`);
+                        showSettingsFeedback(t('settings.fb_others_revoked', { count: data.revoked || 0 }));
                         await loadUserProfile();
                     }
                 }
@@ -2001,7 +2086,7 @@
         });
 
         document.getElementById('save-admin-settings-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Speichert...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.saving'), async () => {
                 const payload = {
                     allow_registration: document.getElementById('adm-allow-reg').checked,
                     oidc_enabled: document.getElementById('adm-oidc-enabled').checked,
@@ -2021,15 +2106,15 @@
                     body: JSON.stringify(payload),
                 });
                 const body = await res.json().catch(() => ({}));
-                if (!res.ok) return showSettingsFeedback(body.detail || 'Fehler beim Speichern.', true);
-                showSettingsFeedback('Admin- & OIDC-Konfiguration gespeichert.');
+                if (!res.ok) return showSettingsFeedback(body.detail || t('settings.fb_save_failed'), true);
+                showSettingsFeedback(t('settings.fb_admin_saved'));
                 await loadUserProfile();
                 loadAdminAuditLogs();
             });
         });
 
         document.getElementById('adm-create-user-btn').addEventListener('click', (evt) => {
-            withButtonLoading(evt.currentTarget, 'Erstellt...', async () => {
+            withButtonLoading(evt.currentTarget, t('settings.creating'), async () => {
                 const username = document.getElementById('adm-new-username').value.trim();
                 const email = document.getElementById('adm-new-email').value.trim();
                 const password = document.getElementById('adm-new-password').value;
@@ -2040,12 +2125,12 @@
                     body: JSON.stringify({ username, email, password, is_admin }),
                 });
                 const body = await res.json().catch(() => ({}));
-                if (!res.ok) return showSettingsFeedback(body.detail || 'Benutzer konnte nicht erstellt werden.', true);
+                if (!res.ok) return showSettingsFeedback(body.detail || t('settings.fb_save_failed'), true);
                 document.getElementById('adm-new-username').value = '';
                 document.getElementById('adm-new-email').value = '';
                 document.getElementById('adm-new-password').value = '';
                 document.getElementById('adm-new-is-admin').checked = false;
-                showSettingsFeedback(`Benutzer ${username} erfolgreich angelegt.`);
+                showSettingsFeedback(t('settings.fb_user_created', { name: username }));
                 await loadUserProfile();
                 loadAdminAuditLogs();
             });
@@ -2080,7 +2165,7 @@
             if (typeof onRetry === 'function') {
                 const retryBtn = document.createElement('button');
                 retryBtn.type = 'button';
-                retryBtn.textContent = '🔄 Erneut versuchen';
+                retryBtn.textContent = t('overview.retry');
                 retryBtn.addEventListener('click', onRetry);
                 box.appendChild(retryBtn);
             }
@@ -2106,16 +2191,68 @@
             const configured = currentUserProfile?.user?.parqet_configured;
             document.getElementById('onboarding-parqet-link').style.display = configured ? 'inline-flex' : 'none';
             document.getElementById('parqet-connect-desc').textContent = configured
-                ? 'Deine Parqet Client ID ist hinterlegt. Klicke jetzt auf „Connect with Parqet“, um den Lesezugriff auf deine Portfolios freizugeben.'
-                : 'Hinterlege zuerst deine Parqet Client ID in den Benutzereinstellungen (⚙️ API-Zugangsdaten konfigurieren) und verbinde anschließend dein Parqet-Konto.';
+                ? t('onboard.desc_configured')
+                : t('onboard.desc_unconfigured');
             document.getElementById('parqet-connect-card').style.display = 'block';
+        }
+
+        function renderPortfoliosOverviewDom() {
+            const tbody = document.querySelector('#portfolios-table tbody');
+            tbody.innerHTML = '';
+
+            if (allPortfolios.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center text-dim" style="padding:2rem;">${escapeHtml(t('overview.no_portfolios'))}</td></tr>`;
+            }
+
+            allPortfolios.forEach(item => {
+                const name = item.name || t('overview.unknown_portfolio');
+                const initial = name.charAt(0).toUpperCase();
+                const currency = item.currency || 'EUR';
+                const created = item.createdAt ? new Date(item.createdAt).toLocaleDateString(I18n.getLocale()) : '-';
+
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                tr.tabIndex = 0;
+                tr.addEventListener('click', () => loadDetails(item.id, name, false, true));
+                tr.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadDetails(item.id, name, false, true); }
+                });
+                tr.innerHTML = `
+                    <td class="font-semibold">
+                        <div class="flex-wrap-row">
+                            <span class="brand-logo" style="width:2rem;height:2rem;font-size:0.8rem;border-radius:0.55rem;">${escapeHtml(initial)}</span>
+                            <span>${escapeHtml(name)}</span>
+                        </div>
+                    </td>
+                    <td class="text-muted">${escapeHtml(currency)}</td>
+                    <td class="text-right text-muted">${escapeHtml(created)}</td>
+                    <td class="text-right"><span class="pill-badge btn-teal-soft">${escapeHtml(t('overview.open_btn'))}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('aggregated-portfolio-banner').style.display = allPortfolios.length > 1 ? 'flex' : 'none';
+            document.getElementById('summary-cards').innerHTML = `
+                <div class="glass-card card-pad" style="border-left:4px solid var(--primary);">
+                    <div class="kpi-label">${escapeHtml(t('overview.card_shared'))}</div>
+                    <div style="font-size:1.75rem;font-weight:700;margin-top:0.35rem;">${allPortfolios.length}</div>
+                </div>
+                <div class="glass-card card-pad" style="border-left:4px solid var(--blue);">
+                    <div class="kpi-label">${escapeHtml(t('overview.card_status'))}</div>
+                    <div class="text-emerald font-bold" style="font-size:1.1rem;margin-top:0.55rem;">${escapeHtml(t('overview.status_connected'))}</div>
+                </div>
+                <div class="glass-card card-pad" style="border-left:4px solid #8b5cf6;">
+                    <div class="kpi-label">${escapeHtml(t('overview.card_quick'))}</div>
+                    <div class="text-muted" style="font-size:0.82rem;margin-top:0.55rem;">${escapeHtml(t('overview.quick_desc'))}</div>
+                </div>
+            `;
         }
 
         async function loadPortfolios(forceRefresh = false, allowAutoOpen = false) {
             try {
                 document.getElementById('view-portfolios').style.display = 'none';
                 document.getElementById('view-details').style.display = 'none';
-                showLoading('Lade Portfolios von Parqet...');
+                showLoading(t('overview.loading_portfolios'));
 
                 const url = forceRefresh ? '/api/portfolios?refresh=1' : '/api/portfolios';
                 const res = await fetch(url);
@@ -2131,63 +2268,14 @@
                 const data = await res.json();
                 allPortfolios = data.items || data.portfolios || (Array.isArray(data) ? data : []);
                 updateHeaderPortfolioSwitcher();
-
-                const tbody = document.querySelector('#portfolios-table tbody');
-                tbody.innerHTML = '';
-
-                if (allPortfolios.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="4" class="text-center text-dim" style="padding:2rem;">Keine Portfolios gefunden.</td></tr>`;
-                }
-
-                allPortfolios.forEach(item => {
-                    const name = item.name || 'Unbekanntes Portfolio';
-                    const initial = name.charAt(0).toUpperCase();
-                    const currency = item.currency || 'EUR';
-                    const created = item.createdAt ? new Date(item.createdAt).toLocaleDateString('de-DE') : '-';
-
-                    const tr = document.createElement('tr');
-                    tr.style.cursor = 'pointer';
-                    tr.tabIndex = 0;
-                    tr.addEventListener('click', () => loadDetails(item.id, name, false, true));
-                    tr.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadDetails(item.id, name, false, true); }
-                    });
-                    tr.innerHTML = `
-                        <td class="font-semibold">
-                            <div class="flex-wrap-row">
-                                <span class="brand-logo" style="width:2rem;height:2rem;font-size:0.8rem;border-radius:0.55rem;">${escapeHtml(initial)}</span>
-                                <span>${escapeHtml(name)}</span>
-                            </div>
-                        </td>
-                        <td class="text-muted">${escapeHtml(currency)}</td>
-                        <td class="text-right text-muted">${escapeHtml(created)}</td>
-                        <td class="text-right"><span class="pill-badge btn-teal-soft">Öffnen →</span></td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-
-                document.getElementById('aggregated-portfolio-banner').style.display = allPortfolios.length > 1 ? 'flex' : 'none';
-                document.getElementById('summary-cards').innerHTML = `
-                    <div class="glass-card card-pad" style="border-left:4px solid var(--primary);">
-                        <div class="kpi-label">Freigegebene Portfolios</div>
-                        <div style="font-size:1.75rem;font-weight:700;margin-top:0.35rem;">${allPortfolios.length}</div>
-                    </div>
-                    <div class="glass-card card-pad" style="border-left:4px solid var(--blue);">
-                        <div class="kpi-label">Verbindungsstatus</div>
-                        <div class="text-emerald font-bold" style="font-size:1.1rem;margin-top:0.55rem;">● Verbunden &amp; Aktiv</div>
-                    </div>
-                    <div class="glass-card card-pad" style="border-left:4px solid #8b5cf6;">
-                        <div class="kpi-label">Schnellzugriff</div>
-                        <div class="text-muted" style="font-size:0.82rem;margin-top:0.55rem;">Wechsle jederzeit oben im Header zwischen Einzel-Depots &amp; Gesamtansicht</div>
-                    </div>
-                `;
+                renderPortfoliosOverviewDom();
 
                 if (allowAutoOpen) {
                     const route = parseHashRoute();
                     if (route.portfolio === 'all' && allPortfolios.length > 0) {
                         activeInterval = route.interval || 'max';
                         activeSubtab = route.tab || 'subtab-overview';
-                        return loadDetails('all', 'Alle Portfolios (Gesamt)', false, false);
+                        return loadDetails('all', t('header.all_portfolios'), false, false);
                     }
                     const matched = allPortfolios.find(p => String(p.id) === String(route.portfolio));
                     if (matched) {
@@ -2204,12 +2292,12 @@
                 document.getElementById('loading').style.display = 'none';
                 document.getElementById('view-portfolios').style.display = 'block';
             } catch (err) {
-                showError('Fehler beim Laden der Portfolios', err.message, () => loadPortfolios(true, allowAutoOpen));
+                showError(t('overview.err_load_portfolios'), err.message, () => loadPortfolios(true, allowAutoOpen));
             }
         }
 
         document.getElementById('open-all-portfolios-btn').addEventListener('click', () => {
-            loadDetails('all', 'Alle Portfolios (Gesamt)', false, true);
+            loadDetails('all', t('header.all_portfolios'), false, true);
         });
 
         // --- Portfolio Details, Sub-Tabs & KPIs ---
@@ -2235,14 +2323,12 @@
         async function loadDetails(portfolioId, portfolioName, forceRefresh = false, pushHistory = true) {
             document.getElementById('view-portfolios').style.display = 'none';
             document.getElementById('view-details').style.display = 'none';
-            document.getElementById('page-title').textContent = portfolioId === 'all'
-                ? '📊 Alle Portfolios (Gesamt)'
-                : `Portfolio: ${portfolioName}`;
             currentPortfolio = { id: portfolioId, name: portfolioName };
             currentPortfolioActivities = null;
             currentDividendCalendar = null;
+            updateHeaderTitle();
             updateHeaderPortfolioSwitcher();
-            showLoading(`Lade Analysen & Bestände für ${portfolioName}...`);
+            showLoading(t('overview.loading_details', { name: portfolioName }));
 
             try {
                 const qs = forceRefresh ? '?refresh=1' : '';
@@ -2264,7 +2350,7 @@
                 assetColorMap = {};
                 let colorIndex = 0;
                 holdings.forEach(h => {
-                    const assetName = h.extracted_name || h.asset?.name || h.nickname || h.name || 'Unbekanntes Asset';
+                    const assetName = h.extracted_name || h.asset?.name || h.nickname || h.name || t('holdings.unknown_asset');
                     if (!assetColorMap[assetName]) {
                         assetColorMap[assetName] = colorPalette[colorIndex++ % colorPalette.length];
                     }
@@ -2280,11 +2366,9 @@
 
                 renderCharts(holdings, currentCashValue);
                 renderPerformanceChartFilters(portfolioId, forceRefresh);
-
-                // Background-prefetch portfolio activities so Invested-Capital chart & Dividend/Activity tabs are instant
                 ensurePortfolioActivitiesLoaded(portfolioId, forceRefresh);
             } catch (err) {
-                showError('Fehler beim Laden der Portfolio-Details', err.message, () => loadDetails(portfolioId, portfolioName, true, false));
+                showError(t('overview.err_load_details'), err.message, () => loadDetails(portfolioId, portfolioName, true, false));
             }
         }
 
@@ -2307,7 +2391,6 @@
             const ytdPerformance = data.ytd_performance || {};
             const ytdKpis = ytdPerformance.kpis || {};
             const ytdGrossProfit = Number(ytdPerformance.gross_profit ?? 0);
-            const ytdDividendsGainGross = Number(ytdPerformance.dividends_gainGross ?? 0);
             const ytdInterestGainGross = Number(ytdPerformance.interest_gainGross ?? 0);
             const ytdTotalFees = Number(ytdPerformance.total_fees ?? 0);
             const ytdTotalTaxes = Number(ytdPerformance.total_taxes ?? 0);
@@ -2329,30 +2412,30 @@
                     const cls = gain >= 0 ? 'text-emerald' : 'text-red';
                     return `<div class="kpi-detail-row"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:0.5rem;">${escapeHtml(item.name)}</span><span class="font-mono font-semibold ${cls} privacy-val">${formatSignedCurrency(gain)}</span></div>`;
                 }).join('')
-                : '<div class="text-dim">Keine Kursgewinne/-verluste verfügbar</div>';
+                : `<div class="text-dim">${escapeHtml(t('kpi.no_movers'))}</div>`;
 
             const cardsContainer = document.getElementById('detail-summary-cards');
             cardsContainer.innerHTML = `
                 <div class="kpi-card glass-card" tabindex="0" role="button" aria-expanded="false">
                     <div class="kpi-header">
-                        <h3 class="kpi-label">Gesamtwert</h3>
-                        <span class="kpi-chevron" title="Details ein-/ausklappen">▾</span>
+                        <h3 class="kpi-label">${escapeHtml(t('kpi.total_value'))}</h3>
+                        <span class="kpi-chevron" title="${escapeHtml(t('kpi.toggle_hint'))}">▾</span>
                     </div>
                     <div class="kpi-value-row">
                         <div class="kpi-value privacy-val">${formatCurrency(valuation)}</div>
-                        <span class="pill-badge">${securitiesPercent}% Wertpapiere</span>
+                        <span class="pill-badge">${escapeHtml(t('kpi.securities_pct', { pct: securitiesPercent }))}</span>
                     </div>
                     <div class="kpi-details">
-                        <div class="kpi-detail-row"><span>Wertpapiere (${securitiesPercent}%):</span><span class="font-semibold text-teal privacy-val">${formatCurrency(securitiesValue)}</span></div>
-                        <div class="kpi-detail-row"><span>Cash (${cashPercent}%):</span><span class="font-semibold privacy-val">${formatCurrency(cashValue)}</span></div>
-                        <div class="kpi-detail-row"><span>Einstandswert:</span><span class="font-semibold privacy-val">${formatCurrency(totalPurchase)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.securities', { pct: securitiesPercent }))}</span><span class="font-semibold text-teal privacy-val">${formatCurrency(securitiesValue)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.cash', { pct: cashPercent }))}</span><span class="font-semibold privacy-val">${formatCurrency(cashValue)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.cost_basis'))}</span><span class="font-semibold privacy-val">${formatCurrency(totalPurchase)}</span></div>
                     </div>
                 </div>
 
                 <div class="kpi-card glass-card" tabindex="0" role="button" aria-expanded="false">
                     <div class="kpi-header">
-                        <h3 class="kpi-label">Nicht realisiert</h3>
-                        <span class="kpi-chevron" title="Top-Positionen anzeigen">▾</span>
+                        <h3 class="kpi-label">${escapeHtml(t('kpi.unrealized'))}</h3>
+                        <span class="kpi-chevron" title="${escapeHtml(t('kpi.toggle_hint'))}">▾</span>
                     </div>
                     <div class="kpi-value-row">
                         <div class="kpi-value ${unrealizedTotal >= 0 ? 'text-emerald' : 'text-red'} privacy-val">${formatSignedCurrency(unrealizedTotal)}</div>
@@ -2363,38 +2446,38 @@
 
                 <div class="kpi-card glass-card" tabindex="0" role="button" aria-expanded="false">
                     <div class="kpi-header">
-                        <h3 class="kpi-label">Dividenden &amp; Zinsen (YTD)</h3>
-                        <span class="kpi-chevron" title="Steuer- & Netto-Details">▾</span>
+                        <h3 class="kpi-label">${escapeHtml(t('kpi.div_int_ytd'))}</h3>
+                        <span class="kpi-chevron" title="${escapeHtml(t('kpi.toggle_hint'))}">▾</span>
                     </div>
                     <div class="kpi-value-row">
                         <div class="kpi-value text-blue privacy-val">${formatCurrency(divGrossYTD + ytdInterestGainGross)}</div>
-                        <span class="pill-badge pill-blue">Brutto YTD</span>
+                        <span class="pill-badge pill-blue">${escapeHtml(t('kpi.gross_ytd'))}</span>
                     </div>
                     <div class="kpi-details">
-                        <div class="kpi-detail-row"><span>Dividenden (Brutto):</span><span class="font-semibold privacy-val">${formatCurrency(divGrossYTD)}</span></div>
-                        <div class="kpi-detail-row"><span>Dividenden (Netto):</span><span class="font-semibold text-emerald privacy-val">${formatCurrency(divNetYTD)}</span></div>
-                        <div class="kpi-detail-row"><span>Zinsen (Brutto):</span><span class="font-semibold text-cyan privacy-val">${formatCurrency(ytdInterestGainGross)}</span></div>
-                        <div class="kpi-detail-row"><span>Quellen-/Kapitalsteuer:</span><span class="font-semibold privacy-val">${formatCurrency(divTaxesYTD)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.div_gross'))}</span><span class="font-semibold privacy-val">${formatCurrency(divGrossYTD)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.div_net'))}</span><span class="font-semibold text-emerald privacy-val">${formatCurrency(divNetYTD)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.int_gross'))}</span><span class="font-semibold text-cyan privacy-val">${formatCurrency(ytdInterestGainGross)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.taxes'))}</span><span class="font-semibold privacy-val">${formatCurrency(divTaxesYTD)}</span></div>
                     </div>
                 </div>
 
                 <div class="kpi-card glass-card" tabindex="0" role="button" aria-expanded="false">
                     <div class="kpi-header">
-                        <h3 class="kpi-label">Rendite (YTD)</h3>
-                        <span class="kpi-chevron" title="Vollständige YTD-Aufschlüsselung">▾</span>
+                        <h3 class="kpi-label">${escapeHtml(t('kpi.return_ytd'))}</h3>
+                        <span class="kpi-chevron" title="${escapeHtml(t('kpi.toggle_hint'))}">▾</span>
                     </div>
                     <div class="kpi-value-row">
                         <div class="kpi-value ${ytdGrossProfit >= 0 ? 'text-emerald' : 'text-red'} privacy-val">${formatSignedCurrency(ytdGrossProfit)}</div>
-                        <span class="pill-badge ${xirrFmt.pill}">IZF ${xirrFmt.arrow} ${xirrFmt.value}</span>
+                        <span class="pill-badge ${xirrFmt.pill}">${escapeHtml(t('kpi.xirr_short'))} ${xirrFmt.arrow} ${xirrFmt.value}</span>
                     </div>
                     <div class="kpi-details">
-                        <div class="kpi-detail-row"><span>IZF (XIRR):</span><span class="font-semibold ${xirrFmt.color}">${xirrFmt.arrow} ${xirrFmt.value}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.xirr'))}</span><span class="font-semibold ${xirrFmt.color}">${xirrFmt.arrow} ${xirrFmt.value}</span></div>
                         <div class="kpi-detail-row"><span>TTWROR:</span><span class="font-semibold ${ttwrorFmt.color}">${ttwrorFmt.arrow} ${ttwrorFmt.value}</span></div>
                         <hr style="border:0;border-top:1px solid var(--border);margin:0.35rem 0;" />
-                        <div class="kpi-detail-row"><span>Kursgewinne:</span><span class="font-semibold privacy-val">${formatCurrency(ytdKpis?.unrealizedGains?.inInterval?.gainGross || 0)} <span class="${unrealRetFmt.color}">(${unrealRetFmt.value})</span></span></div>
-                        <div class="kpi-detail-row"><span>Realisiert:</span><span class="font-semibold privacy-val">${formatCurrency(ytdKpis?.realizedGains?.inInterval?.gainGross || 0)} <span class="${realRetFmt.color}">(${realRetFmt.value})</span></span></div>
-                        <div class="kpi-detail-row"><span>Steuern &amp; Gebühren:</span><span class="font-semibold privacy-val">-${formatCurrency(ytdTotalTaxes + ytdTotalFees)}</span></div>
-                        <div class="kpi-detail-row"><span class="font-semibold">Nettogewinn (YTD):</span><span class="font-bold ${ytdNetProfit >= 0 ? 'text-emerald' : 'text-red'} privacy-val">${formatSignedCurrency(ytdNetProfit)}</span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.price_gains'))}</span><span class="font-semibold privacy-val">${formatCurrency(ytdKpis?.unrealizedGains?.inInterval?.gainGross || 0)} <span class="${unrealRetFmt.color}">(${unrealRetFmt.value})</span></span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.realized'))}</span><span class="font-semibold privacy-val">${formatCurrency(ytdKpis?.realizedGains?.inInterval?.gainGross || 0)} <span class="${realRetFmt.color}">(${realRetFmt.value})</span></span></div>
+                        <div class="kpi-detail-row"><span>${escapeHtml(t('kpi.taxes_fees'))}</span><span class="font-semibold privacy-val">-${formatCurrency(ytdTotalTaxes + ytdTotalFees)}</span></div>
+                        <div class="kpi-detail-row"><span class="font-semibold">${escapeHtml(t('kpi.net_profit_ytd'))}</span><span class="font-bold ${ytdNetProfit >= 0 ? 'text-emerald' : 'text-red'} privacy-val">${formatSignedCurrency(ytdNetProfit)}</span></div>
                     </div>
                 </div>
             `;
@@ -2420,13 +2503,20 @@
             });
         });
 
-        // --- Performance Chart (€ Value + Invested Capital Baseline + % Return Toggle) ---
-        function renderPerformanceChartFilters(portfolioId, forceRefresh = false) {
+        // --- Performance Chart (€ Value + Invested Capital Baseline + True % Return Curve) ---
+        function rebuildPerformanceIntervalButtonsOnly() {
             const filterContainer = document.getElementById('performance-chart-filters');
             filterContainer.innerHTML = '';
-            const intervals = { 'Today': 'today', '7D': '7d', '1M': '1m', '1Y': '1y', 'YTD': 'ytd', 'Max': 'max' };
+            const intervals = [
+                [t('chart.interval_today'), 'today'],
+                ['7D', '7d'],
+                ['1M', '1m'],
+                ['1Y', '1y'],
+                ['YTD', 'ytd'],
+                ['Max', 'max'],
+            ];
 
-            Object.entries(intervals).forEach(([label, value]) => {
+            intervals.forEach(([label, value]) => {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.textContent = label;
@@ -2436,10 +2526,14 @@
                     filterContainer.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
                     button.classList.add('active');
                     syncUrlHash(true);
-                    loadPerformanceChart(portfolioId, value, false);
+                    loadPerformanceChart(currentPortfolio.id, value, false);
                 });
                 filterContainer.appendChild(button);
             });
+        }
+
+        function renderPerformanceChartFilters(portfolioId, forceRefresh = false) {
+            rebuildPerformanceIntervalButtonsOnly();
             loadPerformanceChart(portfolioId, activeInterval, forceRefresh);
         }
 
@@ -2448,7 +2542,7 @@
                 activePerfMode = btn.getAttribute('data-mode');
                 document.querySelectorAll('#perf-mode-toggle button').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                drawPerformanceChartFromSeries(lastPerfSeries, activeInterval);
+                drawPerformanceChartFromSeries(lastPerfSeries, activeInterval, lastPerfSummary);
             });
         });
 
@@ -2458,13 +2552,36 @@
             return { unit: 'month', displayFormats: { month: 'MMM yy' } };
         }
 
+        function extractPointEuroValue(p) {
+            const v = p?.values;
+            if (v && typeof v === 'object' && !Array.isArray(v)) {
+                for (const k of ['history', 'valuation', 'value', 'atIntervalEnd', 'total', 'marketValue', 'base']) {
+                    if (typeof v[k] === 'number' && Number.isFinite(v[k])) return v[k];
+                }
+                for (const [k, val] of Object.entries(v)) {
+                    if (typeof val === 'number' && Number.isFinite(val) && !['ttwror', 'returnGross', 'returnNet', 'xirr', 'mark'].includes(k)) {
+                        return val;
+                    }
+                }
+            }
+            if (typeof v === 'number' && Number.isFinite(v)) return v;
+            if (Array.isArray(v) && typeof v[0] === 'number' && Number.isFinite(v[0])) return v[0];
+            if (typeof p?.value === 'number' && Number.isFinite(p.value)) return p.value;
+            return 0;
+        }
+
         function computeInvestedSeries(series) {
-            // 1. Prefer native upstream invested values when present in chart points
-            const hasNative = series.some(p => p.values && (p.values.invested !== undefined || p.values.investedCapital !== undefined || p.values.purchaseValue !== undefined));
+            const hasNative = series.some(p => {
+                const v = p?.values;
+                return v && (
+                    (typeof v.invested === 'number' && Number.isFinite(v.invested) && v.invested > 0) ||
+                    (typeof v.investedCapital === 'number' && Number.isFinite(v.investedCapital) && v.investedCapital > 0) ||
+                    (typeof v.purchaseValue === 'number' && Number.isFinite(v.purchaseValue) && v.purchaseValue > 0)
+                );
+            });
             if (hasNative) {
                 return series.map(p => Number(p.values?.invested ?? p.values?.investedCapital ?? p.values?.purchaseValue ?? 0));
             }
-            // 2. Otherwise reconstruct dynamically from loaded buy/sell activities anchored to total_purchase_value
             if (Array.isArray(currentPortfolioActivities) && currentDetailData?.total_purchase_value > 0) {
                 const currentInvested = Number(currentDetailData.total_purchase_value);
                 const flows = currentPortfolioActivities
@@ -2488,6 +2605,115 @@
             return null;
         }
 
+        function computeReturnPctSeries(series, rawValues, investedSeries, perfSummary) {
+            const kpiTtwror = perfSummary?.kpis?.inInterval?.ttwror;
+
+            // 1. Only use an upstream return series if values are finite numbers AND actually non-zero
+            for (const key of ['ttwror', 'returnGross', 'returnNet', 'performance', 'relative']) {
+                const hasNonZeroFinite = series.some(p => {
+                    const val = p?.values?.[key];
+                    return typeof val === 'number' && Number.isFinite(val) && Math.abs(val) > 1e-9;
+                });
+                if (hasNonZeroFinite) {
+                    const rawRet = series.map(p => {
+                        const val = p?.values?.[key];
+                        return (typeof val === 'number' && Number.isFinite(val)) ? val : 0;
+                    });
+                    const lastRaw = rawRet[rawRet.length - 1] || 0;
+                    const maxAbs = Math.max(...rawRet.map(v => Math.abs(v)));
+                    let scale = 100;
+                    if (typeof kpiTtwror === 'number' && Math.abs(kpiTtwror) > 1e-6) {
+                        const targetPct = kpiTtwror * 100;
+                        if (Math.abs(lastRaw - targetPct) < Math.abs(lastRaw * 100 - targetPct)) {
+                            scale = 1;
+                        }
+                    } else if (maxAbs > 3.0) {
+                        scale = 1;
+                    }
+                    const baseOffset = rawRet[0] * scale;
+                    return rawRet.map(v => (v * scale) - baseOffset);
+                }
+            }
+
+            // 2. Otherwise compute cashflow-adjusted chain-linked Time-Weighted Return (%) from rawValues.
+            // Supports external ETF buys/sells, Cash account (Verrechnungskonto) deposits/withdrawals,
+            // and internal ETF buys funded from a tracked Cash account without false spikes or dips.
+            const out = new Array(rawValues.length).fill(0);
+            const firstPosIdx = rawValues.findIndex(v => v > 0);
+            if (firstPosIdx === -1) return out;
+
+            const INFLOW_TYPES = new Set(['buy', 'transfer_in', 'deposit', 'cash_in']);
+            const OUTFLOW_TYPES = new Set(['sell', 'transfer_out', 'withdrawal', 'cash_out']);
+            const parsedFlows = Array.isArray(currentPortfolioActivities)
+                ? currentPortfolioActivities
+                    .map(a => {
+                        const tType = String(a.type || '').toLowerCase();
+                        if (!INFLOW_TYPES.has(tType) && !OUTFLOW_TYPES.has(tType)) return null;
+                        const ts = a.datetime ? new Date(a.datetime).getTime() : NaN;
+                        const amt = Number(a.amount_net || a.amount_gross || 0);
+                        if (!Number.isFinite(ts) || !Number.isFinite(amt) || amt <= 0) return null;
+                        const signed = INFLOW_TYPES.has(tType) ? amt : -amt;
+                        const aName = String(a.asset_name || '').toLowerCase();
+                        const isCash = a.asset_type === 'cash'
+                            || aName.includes('verrechnungskonto')
+                            || aName.includes('cash')
+                            || ['deposit', 'withdrawal', 'cash_in', 'cash_out'].includes(tType);
+                        return { ts, signed, isCash };
+                    })
+                    .filter(Boolean)
+                : [];
+
+            const ptTimestamps = series.map(p => (p?.date ? new Date(p.date).getTime() : NaN));
+
+            let twr = 1.0;
+            for (let i = firstPosIdx + 1; i < rawValues.length; i++) {
+                const prevV = rawValues[i - 1];
+                const curV = rawValues[i];
+                if (prevV > 0 && curV > 0) {
+                    const rawDelta = curV - prevV;
+                    const candidates = [0];
+                    if (investedSeries) {
+                        candidates.push(investedSeries[i] - investedSeries[i - 1]);
+                    }
+                    const t0 = ptTimestamps[i - 1];
+                    const t1 = ptTimestamps[i];
+                    if (parsedFlows.length > 0 && Number.isFinite(t0) && Number.isFinite(t1) && t1 > t0) {
+                        let allFlow = 0;
+                        let cashFlow = 0;
+                        let secFlow = 0;
+                        let hasAny = false;
+                        for (let j = 0; j < parsedFlows.length; j++) {
+                            const f = parsedFlows[j];
+                            if (f.ts > t0 && f.ts <= t1) {
+                                hasAny = true;
+                                allFlow += f.signed;
+                                if (f.isCash) cashFlow += f.signed;
+                                else secFlow += f.signed;
+                            }
+                        }
+                        if (hasAny) {
+                            candidates.push(allFlow, cashFlow, secFlow);
+                        }
+                    }
+                    let bestFlow = candidates[0];
+                    let bestResidual = Math.abs(rawDelta - bestFlow);
+                    for (let c = 1; c < candidates.length; c++) {
+                        const cand = candidates[c];
+                        if (!Number.isFinite(cand)) continue;
+                        const res = Math.abs(rawDelta - cand);
+                        if (res < bestResidual) {
+                            bestResidual = res;
+                            bestFlow = cand;
+                        }
+                    }
+                    const subRet = (rawDelta - bestFlow) / prevV;
+                    twr *= Math.max(0.01, 1 + subRet);
+                }
+                out[i] = (twr - 1) * 100;
+            }
+            return out;
+        }
+
         async function loadPerformanceChart(portfolioId, interval, forceRefresh = false) {
             const loadingOverlay = document.getElementById('performance-chart-loading');
             loadingOverlay.style.display = 'flex';
@@ -2499,9 +2725,11 @@
                 if (!res.ok) throw new Error(await parseErrorResponse(res));
                 const data = await res.json();
                 lastPerfSeries = data.charts || [];
-                drawPerformanceChartFromSeries(lastPerfSeries, interval);
+                lastPerfSummary = data.performance || null;
+                drawPerformanceChartFromSeries(lastPerfSeries, interval, lastPerfSummary);
             } catch (error) {
                 lastPerfSeries = [];
+                lastPerfSummary = null;
                 if (performanceChartInstance) {
                     performanceChartInstance.destroy();
                     performanceChartInstance = null;
@@ -2512,13 +2740,13 @@
                 ctx.fillStyle = '#ef4444';
                 ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(`Fehler: ${error.message || error}`, chartCanvas.width / 2, chartCanvas.height / 2);
+                ctx.fillText(t('chart.error_prefix', { msg: error.message || error }), chartCanvas.width / 2, chartCanvas.height / 2);
             } finally {
                 loadingOverlay.style.display = 'none';
             }
         }
 
-        function drawPerformanceChartFromSeries(series, interval) {
+        function drawPerformanceChartFromSeries(series, interval, perfSummary = null) {
             const chartCanvas = document.getElementById('performanceChart');
             const deltaBadge = document.getElementById('perf-period-delta');
 
@@ -2533,28 +2761,29 @@
                 ctx.fillStyle = '#6b7280';
                 ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('Für diesen Zeitraum sind keine Daten verfügbar.', chartCanvas.width / 2, chartCanvas.height / 2);
+                ctx.fillText(t('chart.no_data'), chartCanvas.width / 2, chartCanvas.height / 2);
                 return;
             }
 
             const labels = series.map(p => new Date(p.date));
-            const rawValues = series.map(p => Number(p.values?.history ?? p.values?.valuation ?? 0));
+            const rawValues = series.map(extractPointEuroValue);
             const investedSeries = computeInvestedSeries(series);
+            const pctSeries = computeReturnPctSeries(series, rawValues, investedSeries, perfSummary);
 
-            const firstNonZero = rawValues.find(v => v > 0) || rawValues[0] || 1;
-            const startVal = rawValues[0] || 0;
+            const firstPosVal = rawValues.find(v => v > 0) ?? rawValues[0] ?? 0;
             const endVal = rawValues[rawValues.length - 1] || 0;
-            const absDelta = endVal - startVal;
-            const pctSeries = series.map((p, idx) => {
-                if (p.values?.returnGross !== undefined) return Number(p.values.returnGross) * 100;
-                if (p.values?.ttwror !== undefined) return Number(p.values.ttwror) * 100;
-                return firstNonZero > 0 ? ((rawValues[idx] - firstNonZero) / firstNonZero) * 100 : 0;
-            });
-            const endPct = pctSeries[pctSeries.length - 1] || 0;
+            const absDelta = endVal - firstPosVal;
 
-            const isPositive = activePerfMode === 'return' ? endPct >= 0 : absDelta >= 0;
+            const officialTtwror = perfSummary?.kpis?.inInterval?.ttwror;
+            const endPct = (typeof officialTtwror === 'number' && Number.isFinite(officialTtwror) && Math.abs(officialTtwror) > 1e-9)
+                ? officialTtwror * 100
+                : (pctSeries[pctSeries.length - 1] || 0);
+
+            const isPositive = activePerfMode === 'return'
+                ? (pctSeries[pctSeries.length - 1] ?? endPct) >= 0
+                : absDelta >= 0;
             const chartColor = isPositive ? '#10b981' : '#ef4444';
-            const pctStr = (endPct >= 0 ? '+' : '') + endPct.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
+            const pctStr = (endPct >= 0 ? '+' : '') + endPct.toLocaleString(I18n.getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
             deltaBadge.className = `pill-badge ${isPositive ? 'pill-emerald' : 'pill-red'}`;
             deltaBadge.innerHTML = `<span class="privacy-val">${escapeHtml(formatSignedCurrency(absDelta))}</span><span>(${escapeHtml(pctStr)})</span>`;
             deltaBadge.style.display = 'inline-flex';
@@ -2566,7 +2795,7 @@
             gradient.addColorStop(1, `${chartColor}00`);
 
             const datasets = [{
-                label: activePerfMode === 'return' ? 'Rendite (%)' : 'Portfolio-Wert (€)',
+                label: activePerfMode === 'return' ? t('chart.dataset_return') : t('chart.dataset_value'),
                 data: activePerfMode === 'return' ? pctSeries : rawValues,
                 borderColor: chartColor,
                 borderWidth: 2,
@@ -2580,7 +2809,7 @@
 
             if (activePerfMode === 'value' && investedSeries) {
                 datasets.push({
-                    label: 'Investiertes Kapital (€)',
+                    label: t('chart.dataset_invested'),
                     data: investedSeries,
                     borderColor: 'rgba(148, 163, 184, 0.7)',
                     borderWidth: 1.6,
@@ -2619,19 +2848,19 @@
                                     const idx = tooltipModel.dataPoints[0].dataIndex;
                                     const rawDate = labels[idx];
                                     const formattedDate = rawDate instanceof Date && !isNaN(rawDate)
-                                        ? rawDate.toLocaleDateString('de-DE', interval === 'today'
+                                        ? rawDate.toLocaleDateString(I18n.getLocale(), interval === 'today'
                                             ? { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }
                                             : { day: '2-digit', month: '2-digit', year: 'numeric' })
                                         : '';
                                     document.getElementById('tooltip-date').textContent = formattedDate;
                                     if (activePerfMode === 'return') {
                                         const v = pctSeries[idx] || 0;
-                                        document.getElementById('tooltip-value').textContent = (v >= 0 ? '+' : '') + v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
-                                        document.getElementById('tooltip-sub').textContent = isPrivacyMode() ? '' : `Wert: ${formatCurrency(rawValues[idx])}`;
+                                        document.getElementById('tooltip-value').textContent = (v >= 0 ? '+' : '') + v.toLocaleString(I18n.getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
+                                        document.getElementById('tooltip-sub').textContent = isPrivacyMode() ? '' : t('chart.tooltip_value', { val: formatCurrency(rawValues[idx]) });
                                     } else {
                                         document.getElementById('tooltip-value').textContent = isPrivacyMode() ? '•••••• €' : formatCurrency(rawValues[idx]);
                                         document.getElementById('tooltip-sub').textContent = (!isPrivacyMode() && investedSeries)
-                                            ? `Investiert: ${formatCurrency(investedSeries[idx])}`
+                                            ? t('chart.tooltip_invested', { val: formatCurrency(investedSeries[idx]) })
                                             : '';
                                     }
                                 }
@@ -2659,12 +2888,14 @@
                                 font: { size: 11 },
                                 callback: (value) => {
                                     if (activePerfMode === 'return') {
-                                        return `${Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+                                        const num = Number(value);
+                                        const sign = num > 0 ? '+' : '';
+                                        return `${sign}${num.toLocaleString(I18n.getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %`;
                                     }
                                     if (isPrivacyMode()) return '••• €';
                                     return Math.abs(value) >= 1000
-                                        ? `${(value / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k €`
-                                        : `${Number(value).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €`;
+                                        ? `${(value / 1000).toLocaleString(I18n.getLocale(), { maximumFractionDigits: 1 })}k €`
+                                        : `${Number(value).toLocaleString(I18n.getLocale(), { maximumFractionDigits: 0 })} €`;
                                 }
                             }
                         }
@@ -2686,8 +2917,9 @@
         }
 
         function normalizeHoldingForTable(h) {
-            const name = h.extracted_name || h.asset?.name || h.nickname || h.name || h.title || 'Unbekanntes Asset';
+            const name = h.extracted_name || h.asset?.name || h.nickname || h.name || h.title || t('holdings.unknown_asset');
             const type = classifyAssetType(h);
+            const displayType = localizeAssetType(type);
             const isin = h.isin || h.asset?.isin || '';
             const symbol = h.symbol || h.asset?.symbol || '';
             const shares = Number(h.shares_num ?? h.position?.shares ?? h.shares ?? h.amount ?? 0);
@@ -2699,7 +2931,7 @@
             const gainPct = Number(h.unrealized_return_pct ?? (purchase > 0 ? (gain / purchase) * 100 : 0));
             const weight = Number(h.weight_pct ?? 0);
             const portfolioId = h.portfolio_id || currentPortfolio.id;
-            return { raw: h, id: h.id, portfolioId, name, type, isin, symbol, shares, price, value, purchase, buyIn, gain, gainPct, weight };
+            return { raw: h, id: h.id, portfolioId, name, type, displayType, isin, symbol, shares, price, value, purchase, buyIn, gain, gainPct, weight };
         }
 
         function renderHoldingsTable() {
@@ -2709,7 +2941,7 @@
             const filtered = normalized.filter(item => {
                 if (holdingsTypeFilter !== 'ALL' && item.type !== holdingsTypeFilter) return false;
                 if (query) {
-                    const hay = `${item.name} ${item.isin} ${item.symbol} ${item.type}`.toLowerCase();
+                    const hay = `${item.name} ${item.isin} ${item.symbol} ${item.displayType}`.toLowerCase();
                     if (!hay.includes(query)) return false;
                 }
                 return true;
@@ -2721,7 +2953,8 @@
             const mult = holdingsSort.dir === 'asc' ? 1 : -1;
             const sorter = (a, b) => {
                 const k = holdingsSort.key;
-                if (k === 'name' || k === 'type') return a[k].localeCompare(b[k], 'de') * mult;
+                if (k === 'name') return a.name.localeCompare(b.name, I18n.getLocale()) * mult;
+                if (k === 'type') return a.displayType.localeCompare(b.displayType, I18n.getLocale()) * mult;
                 return ((a[k] || 0) - (b[k] || 0)) * mult;
             };
             activeRows.sort(sorter);
@@ -2741,13 +2974,14 @@
             const toggleTbody = document.getElementById('zero-holdings-toggle-row');
 
             activeTbody.innerHTML = '';
-            zeroTbody.style.display = 'none';
-            zeroTbody.innerHTML = '<tr><td colspan="9" class="text-muted font-semibold" style="padding-top:1.5rem;">Positionen ohne Anteile</td></tr>';
+            const wasZeroOpen = zeroTbody.style.display !== 'none';
+            zeroTbody.style.display = wasZeroOpen && zeroRows.length > 0 ? 'table-row-group' : 'none';
+            zeroTbody.innerHTML = `<tr><td colspan="9" class="text-muted font-semibold" style="padding-top:1.5rem;">${escapeHtml(t('holdings.zero_section'))}</td></tr>`;
             toggleTbody.innerHTML = '';
-            document.getElementById('holdings-count').textContent = `${activeRows.length} Assets`;
+            document.getElementById('holdings-count').textContent = t('holdings.assets_count', { count: activeRows.length });
 
             if (activeRows.length === 0) {
-                activeTbody.innerHTML = `<tr><td colspan="9" class="text-center text-dim" style="padding:2rem;">Keine passenden Positionen gefunden.</td></tr>`;
+                activeTbody.innerHTML = `<tr><td colspan="9" class="text-center text-dim" style="padding:2rem;">${escapeHtml(t('holdings.no_matches'))}</td></tr>`;
             } else {
                 activeRows.forEach(item => activeTbody.appendChild(buildHoldingTr(item, false)));
             }
@@ -2755,7 +2989,10 @@
             if (zeroRows.length > 0) {
                 zeroRows.forEach(item => zeroTbody.appendChild(buildHoldingTr(item, true)));
                 const toggleTr = document.createElement('tr');
-                toggleTr.innerHTML = `<td colspan="9" class="text-center" style="padding-top:1rem;"><button type="button" id="zero-holdings-toggle-btn" class="btn-xs">${zeroRows.length} Positionen ohne Anteile anzeigen</button></td>`;
+                const btnLabel = zeroTbody.style.display !== 'none'
+                    ? t('holdings.hide_zero', { count: zeroRows.length })
+                    : t('holdings.show_zero', { count: zeroRows.length });
+                toggleTr.innerHTML = `<td colspan="9" class="text-center" style="padding-top:1rem;"><button type="button" id="zero-holdings-toggle-btn" data-zero-count="${zeroRows.length}" class="btn-xs">${escapeHtml(btnLabel)}</button></td>`;
                 toggleTbody.appendChild(toggleTr);
                 toggleTr.querySelector('#zero-holdings-toggle-btn').addEventListener('click', toggleZeroHoldings);
             }
@@ -2774,8 +3011,8 @@
                     <div class="font-semibold">${escapeHtml(item.name)}</div>
                     ${subMeta ? `<div class="text-dim font-mono" style="font-size:0.71rem;">${escapeHtml(subMeta)}</div>` : ''}
                 </td>
-                <td><span class="pill-badge" style="font-size:0.68rem;">${escapeHtml(item.type)}</span></td>
-                <td class="text-right font-mono privacy-val">${item.shares.toLocaleString('de-DE', { maximumFractionDigits: 4 })}</td>
+                <td><span class="pill-badge" style="font-size:0.68rem;">${escapeHtml(item.displayType)}</span></td>
+                <td class="text-right font-mono privacy-val">${formatNumber(item.shares, 4)}</td>
                 <td class="text-right">
                     <div class="privacy-val">${item.purchase > 0 ? formatCurrency(item.purchase) : '-'}</div>
                     ${item.buyIn > 0 ? `<div class="text-dim privacy-val" style="font-size:0.7rem;">Ø ${formatCurrency(item.buyIn)}</div>` : ''}
@@ -2786,12 +3023,12 @@
                     <div class="${pctFmt.color}" style="font-size:0.71rem;">${pctFmt.arrow} ${pctFmt.value}</div>
                 </td>
                 <td class="text-right">
-                    <span>${item.weight.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</span>
+                    <span>${item.weight.toLocaleString(I18n.getLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</span>
                     <span class="weight-bar-track"><span class="weight-bar-fill" style="width:${barWidth}%;"></span></span>
                 </td>
                 <td class="text-right font-bold privacy-val">${formatCurrency(item.value)}</td>
                 <td class="text-right">
-                    ${item.id && item.portfolioId !== 'all' ? '<span class="pill-badge btn-teal-soft" style="font-size:0.7rem;">Aktivitäten →</span>' : '<span class="text-dim">-</span>'}
+                    ${item.id && item.portfolioId !== 'all' ? `<span class="pill-badge btn-teal-soft" style="font-size:0.7rem;">${escapeHtml(t('holdings.activities_btn'))}</span>` : '<span class="text-dim">-</span>'}
                 </td>
             `;
             if (item.id && item.portfolioId && item.portfolioId !== 'all') {
@@ -2835,21 +3072,21 @@
 
         document.getElementById('export-holdings-csv-btn').addEventListener('click', () => {
             const rows = currentHoldings.map(normalizeHoldingForTable).sort((a, b) => b.value - a.value).map(i => [
-                i.name, i.isin, i.symbol, i.type,
+                i.name, i.isin, i.symbol, i.displayType,
                 i.shares.toFixed(4), i.buyIn.toFixed(2), i.purchase.toFixed(2),
                 i.price.toFixed(2), i.value.toFixed(2), i.gain.toFixed(2),
                 i.gainPct.toFixed(2), i.weight.toFixed(2)
             ]);
             downloadCsv(
-                `parqet_bestaende_${currentPortfolio.id || 'export'}.csv`,
-                ['Name', 'ISIN', 'Symbol', 'Typ', 'Anteile', 'Einstandskurs_EUR', 'Einstandswert_EUR', 'Akt_Kurs_EUR', 'Gesamtwert_EUR', 'Gewinn_Verlust_EUR', 'Rendite_Prozent', 'Gewichtung_Prozent'],
+                `parqet_holdings_${currentPortfolio.id || 'export'}.csv`,
+                ['Name', 'ISIN', 'Symbol', 'Type', 'Shares', 'BuyIn_EUR', 'CostBasis_EUR', 'Price_EUR', 'TotalValue_EUR', 'UnrealizedGain_EUR', 'Return_Pct', 'Weight_Pct'],
                 rows
             );
         });
 
         // --- Allocation Doughnut (with Cash) & Horizontal Top-10 Holdings Bar Chart ---
         function renderCharts(holdings, cashValue = 0) {
-            document.getElementById('allocation-chart-title').textContent = 'Asset-Verteilung (inkl. Cash)';
+            document.getElementById('allocation-chart-title').textContent = t('chart.alloc_title');
             document.getElementById('allocation-chart-back-btn').style.display = 'none';
             document.getElementById('allocation-chart-hint').style.display = 'block';
 
@@ -2860,17 +3097,19 @@
                 groupedHoldings[assetType].push(h);
             });
 
-            const typeMap = {};
+            const allocEntries = [];
             for (const type in groupedHoldings) {
                 const totalValue = groupedHoldings[type].reduce((sum, h) => sum + Number(h.current_value_num ?? h.position?.currentValue ?? h.currentValue ?? 0), 0);
-                if (totalValue > 0) typeMap[type.toUpperCase()] = totalValue;
+                if (totalValue > 0) {
+                    allocEntries.push({ canonical: type, label: localizeAssetType(type).toUpperCase(), value: totalValue });
+                }
             }
             if (cashValue > 0) {
-                typeMap['CASH'] = cashValue;
+                allocEntries.push({ canonical: null, label: localizeAssetType('CASH').toUpperCase(), value: cashValue });
             }
 
-            const allocationLabels = Object.keys(typeMap);
-            const allocationValues = Object.values(typeMap);
+            const allocationLabels = allocEntries.map(e => e.label);
+            const allocationValues = allocEntries.map(e => e.value);
             const allocTotal = allocationValues.reduce((a, b) => a + b, 0);
 
             if (allocationChartInstance) allocationChartInstance.destroy();
@@ -2879,7 +3118,7 @@
             allocationChartInstance = new Chart(ctxAlloc, {
                 type: 'doughnut',
                 data: {
-                    labels: allocationLabels.length ? allocationLabels : ['Keine Daten'],
+                    labels: allocationLabels.length ? allocationLabels : [t('chart.no_data_short')],
                     datasets: [{
                         data: allocationValues.length ? allocationValues : [1],
                         backgroundColor: ['#009991', '#3b82f6', '#8b5cf6', '#f59e0b', '#10b981', '#ec4899', '#64748b'],
@@ -2890,11 +3129,10 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     onClick: (evt, elements) => {
-                        if (elements.length > 0 && allocationLabels.length > 0) {
-                            const clickedLabel = allocationChartInstance.data.labels[elements[0].index];
-                            const originalType = Object.keys(groupedHoldings).find(k => k.toUpperCase() === clickedLabel);
-                            if (originalType && groupedHoldings[originalType].length > 0) {
-                                renderDeepDiveChart(originalType, groupedHoldings[originalType]);
+                        if (elements.length > 0 && allocEntries.length > 0) {
+                            const entry = allocEntries[elements[0].index];
+                            if (entry?.canonical && groupedHoldings[entry.canonical]?.length > 0) {
+                                renderDeepDiveChart(entry.canonical, groupedHoldings[entry.canonical]);
                             }
                         }
                     },
@@ -2903,7 +3141,7 @@
                         tooltip: {
                             callbacks: {
                                 label: (ctx) => {
-                                    if (!allocationLabels.length) return ' Keine Daten';
+                                    if (!allocationLabels.length) return ` ${t('chart.no_data_short')}`;
                                     const pct = allocTotal > 0 ? ((ctx.raw / allocTotal) * 100).toFixed(1) : '0.0';
                                     return isPrivacyMode()
                                         ? ` ${ctx.label}: ${pct} %`
@@ -2916,7 +3154,6 @@
                 }
             });
 
-            // Horizontal Bar Chart: Top 10 Positions (+ "Weitere" bucket)
             const allSorted = holdings.map(normalizeHoldingForTable)
                 .filter(h => h.value > 0)
                 .sort((a, b) => b.value - a.value);
@@ -2928,24 +3165,24 @@
                 topItems.push({
                     id: null,
                     portfolioId: null,
-                    name: `Weitere (${allSorted.length - 10} Positionen)`,
+                    name: t('chart.others_count', { count: allSorted.length - 10 }),
                     value: restVal,
                     weight: restWeight,
                 });
             }
 
             document.getElementById('topHoldingsChart-title').textContent = allSorted.length > 10
-                ? `Top 10 Positionen nach Wert (von ${allSorted.length})`
-                : 'Positionen nach Wert';
+                ? t('chart.top_10_of', { total: allSorted.length })
+                : t('chart.top_title');
 
             if (topHoldingsChartInstance) topHoldingsChartInstance.destroy();
             const ctxTop = document.getElementById('topHoldingsChart').getContext('2d');
             topHoldingsChartInstance = new Chart(ctxTop, {
                 type: 'bar',
                 data: {
-                    labels: topItems.length ? topItems.map(h => h.name.length > 30 ? h.name.substring(0, 28) + '…' : h.name) : ['Keine Daten'],
+                    labels: topItems.length ? topItems.map(h => h.name.length > 30 ? h.name.substring(0, 28) + '…' : h.name) : [t('chart.no_data_short')],
                     datasets: [{
-                        label: 'Gesamtwert (€)',
+                        label: t('chart.dataset_value'),
                         data: topItems.length ? topItems.map(h => h.value) : [0],
                         backgroundColor: topItems.length ? topItems.map(h => assetColorMap[h.name] || '#64748b') : ['#64748b'],
                         borderRadius: 6,
@@ -2969,11 +3206,11 @@
                         legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                title: (items) => topItems[items[0]?.dataIndex ?? 0]?.name || 'Keine Daten',
+                                title: (items) => topItems[items[0]?.dataIndex ?? 0]?.name || t('chart.no_data_short'),
                                 label: (ctx) => {
                                     const item = topItems[ctx.dataIndex];
                                     const wStr = item ? ` (${item.weight.toFixed(1)} %)` : '';
-                                    return isPrivacyMode() ? ` Anteil:${wStr}` : ` ${formatCurrency(ctx.raw)}${wStr}`;
+                                    return isPrivacyMode() ? ` ${t('chart.share')}:${wStr}` : ` ${formatCurrency(ctx.raw)}${wStr}`;
                                 }
                             }
                         }
@@ -2991,7 +3228,7 @@
                                 callback: (val) => {
                                     if (isPrivacyMode()) return '•••';
                                     return Math.abs(val) >= 1000
-                                        ? `${(val / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k €`
+                                        ? `${(val / 1000).toLocaleString(I18n.getLocale(), { maximumFractionDigits: 1 })}k €`
                                         : `${val} €`;
                                 }
                             }
@@ -3002,7 +3239,7 @@
         }
 
         function renderDeepDiveChart(assetType, holdingsOfType) {
-            document.getElementById('allocation-chart-title').textContent = `${assetType}-Aufschlüsselung`;
+            document.getElementById('allocation-chart-title').textContent = t('chart.alloc_breakdown', { type: localizeAssetType(assetType) });
             document.getElementById('allocation-chart-back-btn').style.display = 'inline-flex';
             document.getElementById('allocation-chart-hint').style.display = 'none';
 
@@ -3059,9 +3296,8 @@
                 currentDividendCalendar = data.dividend_calendar || null;
                 renderDividendCalendarView();
                 renderPortfolioActivitiesExplorer();
-                // Refresh performance chart if invested baseline can now be reconstructed from activities
-                if (lastPerfSeries.length > 0 && activePerfMode === 'value') {
-                    drawPerformanceChartFromSeries(lastPerfSeries, activeInterval);
+                if (lastPerfSeries.length > 0) {
+                    drawPerformanceChartFromSeries(lastPerfSeries, activeInterval, lastPerfSummary);
                 }
             } catch {}
         }
@@ -3076,24 +3312,24 @@
 
             document.getElementById('dividend-kpi-cards').innerHTML = `
                 <div class="glass-card card-pad">
-                    <div class="kpi-label">Letzte 12 Monate (TTM)</div>
+                    <div class="kpi-label">${escapeHtml(t('div.ttm_title'))}</div>
                     <div class="kpi-value text-emerald privacy-val" style="margin-top:0.35rem;">${formatCurrency(cal.ttm_gross || 0)}</div>
-                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">Netto: <span class="privacy-val">${formatCurrency(cal.ttm_net || 0)}</span></div>
+                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">${escapeHtml(t('div.net_label'))} <span class="privacy-val">${formatCurrency(cal.ttm_net || 0)}</span></div>
                 </div>
                 <div class="glass-card card-pad">
-                    <div class="kpi-label">Ø Monatlicher Cashflow</div>
+                    <div class="kpi-label">${escapeHtml(t('div.monthly_avg'))}</div>
                     <div class="kpi-value text-teal privacy-val" style="margin-top:0.35rem;">${formatCurrency(ttmMonthlyAvg)}</div>
-                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">Auf Basis der letzten 12 Monate</div>
+                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">${escapeHtml(t('div.monthly_basis'))}</div>
                 </div>
                 <div class="glass-card card-pad">
-                    <div class="kpi-label">Jahr ${escapeHtml(currentYear)}</div>
+                    <div class="kpi-label">${escapeHtml(t('div.year_label', { year: currentYear }))}</div>
                     <div class="kpi-value text-blue privacy-val" style="margin-top:0.35rem;">${formatCurrency(yObj.total || 0)}</div>
-                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">Netto: <span class="privacy-val">${formatCurrency(yObj.net || 0)}</span></div>
+                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">${escapeHtml(t('div.net_label'))} <span class="privacy-val">${formatCurrency(yObj.net || 0)}</span></div>
                 </div>
                 <div class="glass-card card-pad">
-                    <div class="kpi-label">Gesamt seit Start</div>
+                    <div class="kpi-label">${escapeHtml(t('div.all_time'))}</div>
                     <div class="kpi-value privacy-val" style="margin-top:0.35rem;">${formatCurrency(cal.all_time_gross || 0)}</div>
-                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">Netto: <span class="privacy-val">${formatCurrency(cal.all_time_net || 0)}</span></div>
+                    <div class="text-dim" style="font-size:0.74rem;margin-top:0.2rem;">${escapeHtml(t('div.net_label'))} <span class="privacy-val">${formatCurrency(cal.all_time_net || 0)}</span></div>
                 </div>
             `;
 
@@ -3104,7 +3340,7 @@
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'seg-btn' + (dividendYearFilter === yr ? ' active' : '');
-                btn.textContent = yr === 'ALL' ? 'Alle Monate' : yr;
+                btn.textContent = yr === 'ALL' ? t('div.all_months') : yr;
                 btn.addEventListener('click', () => {
                     dividendYearFilter = yr;
                     renderDividendCalendarView();
@@ -3127,16 +3363,16 @@
             dividendChartInstance = new Chart(ctxDiv, {
                 type: 'bar',
                 data: {
-                    labels: monthKeys.length ? monthKeys : ['Keine Daten'],
+                    labels: monthKeys.length ? monthKeys : [t('chart.no_data_short')],
                     datasets: [
                         {
-                            label: 'Dividenden (€)',
+                            label: t('div.dataset_div'),
                             data: monthKeys.length ? divValues : [0],
                             backgroundColor: '#3b82f6',
                             borderRadius: 4,
                         },
                         {
-                            label: 'Zinsen (€)',
+                            label: t('div.dataset_int'),
                             data: monthKeys.length ? intValues : [0],
                             backgroundColor: '#009991',
                             borderRadius: 4,
@@ -3169,21 +3405,31 @@
                 }
             });
 
-            // Yearly summary rows
             const yearlyBox = document.getElementById('dividend-yearly-table');
             yearlyBox.innerHTML = years.length
                 ? years.map(yr => {
                     const y = cal.yearly[yr];
-                    return `<div class="panel-box flex-between"><div><div class="font-bold">${escapeHtml(yr)}</div><div class="text-dim" style="font-size:0.72rem;">Dividenden: <span class="privacy-val">${formatCurrency(y.dividends)}</span> · Zinsen: <span class="privacy-val">${formatCurrency(y.interest)}</span></div></div><div class="text-right"><div class="font-bold text-emerald privacy-val">${formatCurrency(y.total)}</div><div class="text-dim" style="font-size:0.72rem;">Netto: <span class="privacy-val">${formatCurrency(y.net)}</span></div></div></div>`;
+                    return `<div class="panel-box flex-between"><div><div class="font-bold">${escapeHtml(yr)}</div><div class="text-dim" style="font-size:0.72rem;">${escapeHtml(t('div.dividends'))}: <span class="privacy-val">${formatCurrency(y.dividends)}</span> · ${escapeHtml(t('div.interest'))}: <span class="privacy-val">${formatCurrency(y.interest)}</span></div></div><div class="text-right"><div class="font-bold text-emerald privacy-val">${formatCurrency(y.total)}</div><div class="text-dim" style="font-size:0.72rem;">${escapeHtml(t('div.net_label'))} <span class="privacy-val">${formatCurrency(y.net)}</span></div></div></div>`;
                 }).join('')
-                : '<div class="text-dim">Noch keine Dividenden- oder Zinszahlungen vorhanden.</div>';
+                : `<div class="text-dim">${escapeHtml(t('div.no_payouts'))}</div>`;
 
-            // Top payers
             const payersBox = document.getElementById('dividend-top-payers');
             const payers = cal.top_payers || [];
             payersBox.innerHTML = payers.length
                 ? payers.map((p, idx) => `<div class="panel-box flex-between"><div class="font-semibold" style="font-size:0.82rem;"><span class="text-dim" style="margin-right:0.4rem;">#${idx + 1}</span>${escapeHtml(p.name)}</div><div class="font-bold text-blue privacy-val">${formatCurrency(p.total)}</div></div>`).join('')
-                : '<div class="text-dim">Noch keine Ausschütter vorhanden.</div>';
+                : `<div class="text-dim">${escapeHtml(t('div.no_payers'))}</div>`;
+        }
+
+        function localizeActivityType(rawType) {
+            const map = {
+                buy: { label: t('act.type_buy'), cls: 'text-emerald' },
+                sell: { label: t('act.type_sell'), cls: 'text-red' },
+                dividend: { label: t('act.type_dividend'), cls: 'text-blue' },
+                interest: { label: t('act.type_interest'), cls: 'text-cyan' },
+                transfer_in: { label: t('act.type_transfer_in'), cls: 'text-muted' },
+                transfer_out: { label: t('act.type_transfer_out'), cls: 'text-muted' },
+            };
+            return map[rawType] || { label: String(rawType || '').replace(/_/g, ' ').toUpperCase(), cls: 'text-muted' };
         }
 
         function getFilteredPortfolioActivities() {
@@ -3206,24 +3452,15 @@
                 return;
             }
             const filtered = getFilteredPortfolioActivities();
-            document.getElementById('all-activities-count').textContent = `${filtered.length} Einträge`;
+            document.getElementById('all-activities-count').textContent = t('act.entries_count', { count: filtered.length });
 
             const moreWrap = document.getElementById('activities-load-more-wrap');
             moreWrap.style.display = filtered.length > activityVisibleLimit ? 'block' : 'none';
 
             if (!filtered.length) {
-                container.innerHTML = '<div class="text-center text-dim" style="padding:2.5rem;">Keine passenden Aktivitäten gefunden.</div>';
+                container.innerHTML = `<div class="text-center text-dim" style="padding:2.5rem;">${escapeHtml(t('act.no_matches'))}</div>`;
                 return;
             }
-
-            const typeLabels = {
-                buy: { label: 'KAUF', cls: 'text-emerald' },
-                sell: { label: 'VERKAUF', cls: 'text-red' },
-                dividend: { label: 'DIVIDENDE', cls: 'text-blue' },
-                interest: { label: 'ZINSEN', cls: 'text-cyan' },
-                transfer_in: { label: 'EINBUCHUNG', cls: 'text-muted' },
-                transfer_out: { label: 'AUSBUCHUNG', cls: 'text-muted' },
-            };
 
             const slice = filtered.slice(0, activityVisibleLimit);
             const showDepotCol = currentPortfolio.id === 'all';
@@ -3231,22 +3468,22 @@
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Datum</th>
-                            <th>Typ</th>
-                            <th>Asset / ISIN</th>
-                            ${showDepotCol ? '<th>Depot</th>' : ''}
-                            <th class="text-right">Anteile</th>
-                            <th class="text-right">Kurs</th>
-                            <th class="text-right">Steuern / Geb.</th>
-                            <th class="text-right">Betrag (Netto)</th>
+                            <th>${escapeHtml(t('act.col_date'))}</th>
+                            <th>${escapeHtml(t('act.col_type'))}</th>
+                            <th>${escapeHtml(t('act.col_asset'))}</th>
+                            ${showDepotCol ? `<th>${escapeHtml(t('act.col_depot'))}</th>` : ''}
+                            <th class="text-right">${escapeHtml(t('act.col_shares'))}</th>
+                            <th class="text-right">${escapeHtml(t('act.col_price'))}</th>
+                            <th class="text-right">${escapeHtml(t('act.col_tax_fee'))}</th>
+                            <th class="text-right">${escapeHtml(t('act.col_net'))}</th>
                         </tr>
                     </thead>
                     <tbody>
             `;
             slice.forEach(act => {
-                const tInfo = typeLabels[act.type] || { label: String(act.type || '').toUpperCase(), cls: 'text-muted' };
-                const dateStr = act.datetime ? new Date(act.datetime).toLocaleDateString('de-DE') : '-';
-                const sharesStr = act.shares ? act.shares.toLocaleString('de-DE', { maximumFractionDigits: 4 }) : '-';
+                const tInfo = localizeActivityType(act.type);
+                const dateStr = act.datetime ? new Date(act.datetime).toLocaleDateString(I18n.getLocale()) : '-';
+                const sharesStr = act.shares ? formatNumber(act.shares, 4) : '-';
                 const priceStr = act.price ? formatCurrency(act.price) : '-';
                 const taxFee = Number(act.tax || 0) + Number(act.fee || 0);
                 html += `
@@ -3299,8 +3536,8 @@
                 Number(a.fee || 0).toFixed(2), Number(a.amount_net || 0).toFixed(2)
             ]);
             downloadCsv(
-                `parqet_aktivitaeten_${currentPortfolio.id || 'export'}.csv`,
-                ['Datum', 'Typ', 'Asset', 'ISIN', 'Depot', 'Anteile', 'Kurs_EUR', 'Brutto_EUR', 'Steuern_EUR', 'Gebuehren_EUR', 'Netto_EUR'],
+                `parqet_activities_${currentPortfolio.id || 'export'}.csv`,
+                ['Date', 'Type', 'Asset', 'ISIN', 'Portfolio', 'Shares', 'Price_EUR', 'Gross_EUR', 'Tax_EUR', 'Fee_EUR', 'Net_EUR'],
                 rows
             );
         });
@@ -3308,8 +3545,8 @@
         // --- Navigation & Single-Holding Activity Modal ---
         function showPortfolioList(pushHistory = true) {
             document.getElementById('view-details').style.display = 'none';
-            document.getElementById('page-title').textContent = 'Parqet Portfolio Dashboard';
             currentPortfolio = { id: '', name: '' };
+            updateHeaderTitle();
             updateHeaderPortfolioSwitcher();
             document.getElementById('view-portfolios').style.display = 'block';
             if (pushHistory) syncUrlHash(false);
@@ -3318,16 +3555,17 @@
         function toggleZeroHoldings() {
             const section = document.getElementById('zero-holdings-section');
             const btn = document.getElementById('zero-holdings-toggle-btn');
+            const count = Number(btn.getAttribute('data-zero-count') || 0);
             const isVisible = section.style.display !== 'none';
             section.style.display = isVisible ? 'none' : 'table-row-group';
             btn.textContent = isVisible
-                ? btn.textContent.replace('verbergen', 'anzeigen')
-                : btn.textContent.replace('anzeigen', 'verbergen');
+                ? t('holdings.show_zero', { count })
+                : t('holdings.hide_zero', { count });
         }
 
         async function loadActivities(portfolioId, holdingId, assetName) {
             const modalContent = document.getElementById('modal-content');
-            openModal(`Aktivitäten für ${assetName}`);
+            openModal(t('act.modal_for', { name: assetName }));
             modalContent.innerHTML = `<div style="display:flex;justify-content:center;padding:3rem;"><div class="spinner-sm"></div></div>`;
 
             try {
@@ -3338,49 +3576,38 @@
                 const activities = data.activities || [];
 
                 if (activities.length === 0) {
-                    modalContent.innerHTML = `<p class="text-center text-muted" style="padding:3rem 1rem;">Keine Aktivitäten für diese Position gefunden.</p>`;
+                    modalContent.innerHTML = `<p class="text-center text-muted" style="padding:3rem 1rem;">${escapeHtml(t('act.modal_empty'))}</p>`;
                     return;
                 }
 
                 activities.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
-
-                const typeColors = {
-                    buy: 'text-emerald',
-                    sell: 'text-red',
-                    dividend: 'text-blue',
-                    interest: 'text-cyan',
-                    transfer_in: 'text-muted',
-                    transfer_out: 'text-muted'
-                };
 
                 let tableHtml = `
                     <div class="table-scroll">
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Datum</th>
-                                    <th>Typ</th>
-                                    <th class="text-right">Anteile</th>
-                                    <th class="text-right">Kurs</th>
-                                    <th class="text-right">Betrag (Netto)</th>
+                                    <th>${escapeHtml(t('act.col_date'))}</th>
+                                    <th>${escapeHtml(t('act.col_type'))}</th>
+                                    <th class="text-right">${escapeHtml(t('act.col_shares'))}</th>
+                                    <th class="text-right">${escapeHtml(t('act.col_price'))}</th>
+                                    <th class="text-right">${escapeHtml(t('act.col_net'))}</th>
                                 </tr>
                             </thead>
                             <tbody>
                 `;
 
                 activities.forEach(act => {
-                    const rawType = String(act.type || 'unknown');
-                    const typeDisplay = rawType.replace(/_/g, ' ').toUpperCase();
-                    const colorClass = typeColors[rawType] || 'text-muted';
-                    const dateStr = act.datetime ? new Date(act.datetime).toLocaleDateString('de-DE') : '-';
-                    const sharesStr = act.shares ? Number(act.shares).toLocaleString('de-DE', { maximumFractionDigits: 4 }) : '-';
+                    const tInfo = localizeActivityType(act.type);
+                    const dateStr = act.datetime ? new Date(act.datetime).toLocaleDateString(I18n.getLocale()) : '-';
+                    const sharesStr = act.shares ? formatNumber(act.shares, 4) : '-';
                     const priceStr = act.price ? formatCurrency(act.price) : '-';
                     const amountVal = act.amountNet ?? act.amount ?? 0;
 
                     tableHtml += `
                         <tr>
                             <td class="text-muted">${escapeHtml(dateStr)}</td>
-                            <td class="font-bold ${colorClass}">${escapeHtml(typeDisplay)}</td>
+                            <td class="font-bold ${tInfo.cls}">${escapeHtml(tInfo.label)}</td>
                             <td class="text-right font-mono privacy-val">${escapeHtml(sharesStr)}</td>
                             <td class="text-right privacy-val">${escapeHtml(priceStr)}</td>
                             <td class="text-right font-bold privacy-val">${formatCurrency(amountVal)}</td>
@@ -3391,7 +3618,7 @@
                 tableHtml += `</tbody></table></div>`;
                 modalContent.innerHTML = tableHtml;
             } catch (err) {
-                modalContent.innerHTML = `<div class="panel-box text-red font-semibold">Fehler: ${escapeHtml(err.message)}</div>`;
+                modalContent.innerHTML = `<div class="panel-box text-red font-semibold">${escapeHtml(t('chart.error_prefix', { msg: err.message }))}</div>`;
             }
         }
 
@@ -3428,7 +3655,7 @@
         });
 
         (async () => {
-            const profile = await loadUserProfile();
+            const profile = await loadUserProfile(true);
             if (profile) loadPortfolios(false, true);
         })();
     </script>

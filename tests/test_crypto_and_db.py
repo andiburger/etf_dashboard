@@ -583,9 +583,14 @@ class DatabaseLayerTests(unittest.TestCase):
                 db.create_user("admin", "Pass12345!", require_open_registration=False)
 
             bob = db.create_user(
-                "bob", "BobPass123!", email="bob@example.com", require_open_registration=False
+                "bob",
+                "BobPass123!",
+                email="bob@example.com",
+                language="en",
+                require_open_registration=False,
             )
             self.assertFalse(bob["is_admin"])
+            self.assertEqual(bob["language"], "en")
 
             # Wrong password / unknown user authentication
             self.assertIsNone(db.authenticate_password("unknown", "pw"))
@@ -656,9 +661,32 @@ class DatabaseLayerTests(unittest.TestCase):
             self.assertEqual(db.revoke_other_sessions(admin["id"], h1), 1)
             self.assertEqual(len(db.list_user_sessions(admin["id"], h1)), 1)
 
-            # Legacy 4-column sessions table migration in init_db()
+            # Legacy users (without language) & 4-column sessions table migration in init_db()
+            updated_lang = db.update_user_preferences(bob["id"], language="fr")
+            self.assertEqual(updated_lang["language"], "fr")
+
             legacy_path = Path(tmp) / "legacy.db"
             lconn = sqlite3.connect(str(legacy_path))
+            lconn.execute(
+                """
+                CREATE TABLE users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    email TEXT NOT NULL DEFAULT '',
+                    password_hash TEXT NOT NULL,
+                    is_admin INTEGER NOT NULL DEFAULT 0,
+                    passkey_enabled INTEGER NOT NULL DEFAULT 1,
+                    oidc_enabled INTEGER NOT NULL DEFAULT 0,
+                    oidc_subject TEXT NOT NULL DEFAULT '',
+                    parqet_client_id_enc TEXT NOT NULL DEFAULT '',
+                    parqet_redirect_uri TEXT NOT NULL DEFAULT '',
+                    parqet_access_token_enc TEXT NOT NULL DEFAULT '',
+                    parqet_refresh_token_enc TEXT NOT NULL DEFAULT '',
+                    parqet_expires_at REAL NOT NULL DEFAULT 0.0,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
             lconn.execute(
                 "CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at REAL NOT NULL, created_at REAL NOT NULL)"
             )

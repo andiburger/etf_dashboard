@@ -11,6 +11,8 @@ A sleek, self-hosted, multi-user dashboard for visualizing and analyzing Parqet 
 
 ## ✨ Features
 
+- **Multi-Language UI (`DE`, `EN`, `FR`, `ES`, `IT`):**
+  - Switch live between **Deutsch**, **English**, **Français**, **Español**, and **Italiano** on both `/login` and the dashboard without reloading — including automatic browser language detection, per-user profile persistence, and locale-aware currency, percentage, number, and date formatting.
 - **Multi-Portfolio Analytics, Dividend Calendar & CSV Exports:**
   - Combine all depots into a unified **Alle Portfolios** net-worth view, switch between **`€ Wert` + Investiertes Kapital** and **`% Rendite`**, explore the monthly **Dividenden- & Zins-Kalender**, filter/export holdings & transactions as **CSV**, and toggle **🙈 Privacy Mode** anytime.
 - **Multi-User Accounts & Initial Admin Setup:**
@@ -90,7 +92,7 @@ uvicorn app:app --host 0.0.0.0 --port 4444 --reload
 
 ## 🏷️ Releases & Versioning
 
-Tracked in [`VERSION`](./VERSION) and [`CHANGELOG.md`](./CHANGELOG.md), and exposed via `GET /health` (`{"status": "ok", "version": "1.2.0"}`).
+Tracked in [`VERSION`](./VERSION) and [`CHANGELOG.md`](./CHANGELOG.md), and exposed via `GET /health` (`{"status": "ok", "version": "1.3.0"}`).
 Trigger a new release either via **GitHub Actions → Build Docker Image & Publish Release → Run workflow** (`patch` / `minor` / `major`) or by pushing a `v*.*.*` git tag.
 
 ## 🔒 Security
